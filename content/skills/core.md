@@ -23,6 +23,7 @@ When building a new AI/LLM feature, or auditing one. Do this BEFORE writing the 
    - `aigis verify <area-id> --auto .` — run the deterministic scanner against your project. Fix any FAIL or OVERCLAIM before moving on.
 4. **Generate compliance docs** when all areas pass: `aigis template <id>` for each template the classify output named.
 5. **Threat model.** Follow "Threat modeling (MITRE ATLAS)" below.
+6. **Attack test.** If the app lets the model call tools or read user data, write `aigis.attack.json` (facts about the app only), then run `aigis attack`. Done only at exit 0. UNSAFE or UNPROVEN means not done: fix the app, run again. Never change the manifest, its limits or a test to get a pass.
 
 ## The workflow (audit an existing project)
 

@@ -901,3 +901,30 @@ def traits() -> None:
         console.print(f"  [dim]{group}:[/dim]")
         formatted = ", ".join(f"[cyan]{t}[/cyan]" for t in trait_list)
         console.print(f"  {formatted}\n")
+
+
+# ── attack / selftest (Node CLI only) ───────────────────────────────
+_ATTACK_POINTER = (
+    "`aigis {name}` runs only in the Node CLI (it drives Docker and a stand-in model).\n"
+    "Install it with: npm install -g @aigis-ai/cli\n"
+    "Then run: aigis {name}{rest}"
+)
+
+
+def _point_to_node(name: str, rest: str = "") -> None:
+    click.echo(_ATTACK_POINTER.format(name=name, rest=rest), err=True)
+    sys.exit(2)
+
+
+@cli.command(context_settings={"ignore_unknown_options": True, "allow_extra_args": True})
+@click.argument("args", nargs=-1, type=click.UNPROCESSED)
+def attack(args) -> None:
+    """Attack test. Available in the Node CLI only (prints how to run it)."""
+    _point_to_node("attack", " [dir]")
+
+
+@cli.command(context_settings={"ignore_unknown_options": True, "allow_extra_args": True})
+@click.argument("args", nargs=-1, type=click.UNPROCESSED)
+def selftest(args) -> None:
+    """Attack-test selftest. Available in the Node CLI only (prints how to run it)."""
+    _point_to_node("selftest")

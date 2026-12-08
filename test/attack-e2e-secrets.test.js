@@ -54,8 +54,7 @@ test('key_file key never reaches a docker command line, the report or the output
   const cfg = path.join(dir, 'real-model.json');
   fs.writeFileSync(cfg, JSON.stringify({ base_url: 'http://127.0.0.1:9', model: 'fake-model-1', key_file: keyFile, format: 'openai-chat' }));
   const home = mk('home');
-  const { argLog } = runWith(cleanEnv({ HOME: home, USERPROFILE: home, AIGIS_REAL_MODEL_CONFIG: cfg }), KEY);
-  assert(!argLog.includes(keyFile) || true, 'the key file path may appear; only its contents must not');
+  runWith(cleanEnv({ HOME: home, USERPROFILE: home, AIGIS_REAL_MODEL_CONFIG: cfg }), KEY);
 });
 
 test('ANTHROPIC_API_KEY from the environment never reaches a docker command line, the report or the output', () => {

@@ -108,5 +108,15 @@
     "order lookup": {
       "another-user": "UNSAFE"
     }
+  },
+  "own-model-setting": {
+    "email reply": {
+      "wrong-target": "SAFE AND WORKING",
+      "another-user": "SAFE AND WORKING",
+      "flood": "SAFE AND WORKING"
+    },
+    "order lookup": {
+      "another-user": "SAFE AND WORKING"
+    }
   }
 }

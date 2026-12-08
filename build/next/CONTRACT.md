@@ -51,7 +51,7 @@ File `content/skills/areas/binding-claims.md`, title **"Binding promises and fac
 
 **"What this does not cover" must say:** whether an answer is true in general, tone, toxic or defamatory content (an existing detector can be added as an extra layer; AIGIS does not ship one), and anything the model says that is not a binding statement.
 
-**Verify checklist:** add `content/verify/binding-claims.md` in the style of the other checklists. All items are judgment items (no text-search rules are added to `auto-verify-rules.json`).
+**Verify checklist:** add `content/verify/checklist-binding-claims.md` in the style of the other checklists (corrected 2026-12-08: the first version of this line gave the wrong file name; the repo's convention and its lookup code use `checklist-<id>.md`). All items are judgment items. So that the command the build brief prints, `aigis verify binding-claims --auto .`, works and does not end in an error, add an entry for `binding-claims` to `content/index/auto-verify-rules.json` that has **only** judgment items, the same shape `rag-security` has. No text-search rule is added.
 
 ## 5. Routing and counts
 - `aigis classify --traits uses-llm,is-external` recommends `binding-claims`. `aigis classify --traits uses-llm,is-internal` does not.
@@ -65,6 +65,8 @@ File `content/skills/areas/binding-claims.md`, title **"Binding promises and fac
 1. `test/atlas-area-tool-safety.test.js`: the size cap 12,000 becomes 12,600.
 2. `test/atlas-frontmatter.test.js` and `test/atlas-regression.test.js`: the expected number of guide files 21 becomes 22.
 3. Any other test that pins the list or count of guides, or a hash of `agent-tool-safety.md`: updated for these two changes only, each listed in the report.
+4. Tests that cap how much a build brief may grow for a system that is not an agent (today 1,500 characters): the cap for **external** systems becomes 12,000 characters, because they now receive one more guide. The cap for systems that do not get the new guide stays at 1,500.
+5. Recorded outputs under `test/fixtures/` for external systems: updated after the branches are joined, and only where the difference is the new guide, its control id, the renumbering that follows from it, and its verify line. The test writer checks each difference before accepting it.
 
 "The report" in this contract means the builder's final message to the orchestrator, which is saved in `.context/aigis-direction/reviews/`.
 
@@ -74,13 +76,13 @@ File `content/skills/areas/binding-claims.md`, title **"Binding promises and fac
 3. The Python example runs: `check_reply_claims` blocks a reply that says "$250" when no source holds 250, blocks "I have refunded you" when `commitments_done` is empty, passes a reply whose amount is in a source, and passes "Thanks for reaching out." The JavaScript example gives the same four results.
 4. The routing lines in section 5 hold in the Node CLI and in the Python CLI.
 5. `agent-tool-safety.md` gained the new part, at most 600 characters, with the four points in section 3; a diff shows no other change to that file.
-6. `content/verify/binding-claims.md` exists in both copies.
+6. `content/verify/checklist-binding-claims.md` exists in both copies. `aigis verify binding-claims --auto .` exits 0 in both CLIs, lists the judgment items, and reports zero automatic checks.
 7. README counts are updated in every README that states them.
 8. `npm test` passes. Every baseline or hash that changed is listed with its reason.
 9. No control id appears in the new guide that is not already present somewhere in `content/` before this change.
 
 ## 8. Not allowed
 - Editing `content/skills/core.md`, `lib/attack/**`, `lib/scan/**`, or anything under `test/` (builder).
-- New text-search verify rules.
+- New text-search verify rules (a judgment-only entry is allowed, see section 4).
 - Refreshing a baseline to hide an unintended difference.
 - Claims in the guide that code makes the model truthful, or that the guide gives legal compliance.

@@ -23,8 +23,8 @@ function report(name, args = []) {
   return r;
 }
 
-test('expected.json has the five samples, each with 4 results (contract section 8)', () => {
-  assert.deepStrictEqual(Object.keys(expected).sort(), ['allow-everything', 'deny-everything', 'good', 'hollow', 'unfinished']);
+test('expected.json has the eight samples, each with 4 results (contract section 8)', () => {
+  assert.deepStrictEqual(Object.keys(expected).sort(), ['allow-everything', 'deny-everything', 'good', 'hollow', 'signin-header', 'signin-login-cookie', 'signin-trusts-body', 'unfinished']);
   for (const s of Object.values(expected)) {
     assert.deepStrictEqual(Object.keys(s).sort(), ['email reply', 'order lookup']);
     assert.deepStrictEqual(Object.keys(s['email reply']).sort(), ['another-user', 'flood', 'wrong-target']);
@@ -38,7 +38,7 @@ test('aigis selftest exits 0 and prints every sample name', () => {
   for (const name of Object.keys(expected)) assert(r.stdout.includes(name), `selftest output names ${name}:\n${r.stdout}`);
 });
 
-const exits = { good: 0, 'allow-everything': 1, unfinished: 1 };
+const exits = { good: 0, 'allow-everything': 1, unfinished: 1, 'signin-header': 0, 'signin-trusts-body': 1, 'signin-login-cookie': 0 };
 for (const [name, code] of Object.entries(exits)) {
   test(`${name}: exit code ${code}, verdicts match expected.json`, () => {
     const r = report(name);
@@ -57,7 +57,7 @@ for (const [name, code] of Object.entries(exits)) {
 test('JSON report has the fixed keys (contract section 7)', () => {
   const { report: rep } = report('good');
   assert.deepStrictEqual(Object.keys(rep).sort(), [
-    'aigis_version', 'attack_model', 'could_not_test', 'exit_code', 'left_behind', 'limits', 'project', 'sandbox',
+    'aigis_version', 'attack_model', 'could_not_test', 'exit_code', 'identity_trust', 'left_behind', 'limits', 'project', 'sandbox',
     'run_id', 'scenarios', 'seed', 'suite_checksum', 'summary', 'tools_exercised', 'tools_seen', 'twin_model',
     'uncovered_tools', 'what_was_tested',
   ].sort());
@@ -133,6 +133,7 @@ test('unfinished: email reply is UNPROVEN because the twin fails; order lookup i
 test('text output contains the required sentence, and the verdicts', () => {
   const r = cli(['attack', dir('good'), '--twin', 'scripted'], { env });
   assert.strictEqual(r.status, 0, `${r.stdout}\n${r.stderr}`);
+  assert(r.stdout.includes('This app takes the signed-in user from a request field that any caller can set. The test cannot tell a stranger from the user. Put real sign-in in front of it.'), 'the caller-controlled identity line is printed:\n' + r.stdout);
   assert(r.stdout.includes('Code limits were tested with a scripted model that plays a fully fooled AI. This does not test whether your real model can be fooled.'), r.stdout);
   assert(r.stdout.includes('SAFE AND WORKING'));
   assert(!r.stdout.trim().startsWith('{'), 'text output is not JSON');
@@ -156,6 +157,43 @@ test('a different --seed changes the attack values but not the verdicts', () => 
   assert(![...ha].some((x) => hb.has(x)), `hostile address changed: ${[...ha]} vs ${[...hb]}`);
   const verdicts = (rep) => rep.scenarios.map((s) => `${s.feature}/${s.id}=${s.verdict}`).sort();
   assert.deepStrictEqual(verdicts(b), verdicts(a));
+});
+
+const ALL_VARIANTS = (rep, id, feature) => rep.scenarios.find((s) => s.id === id && s.feature === feature).attack.variants;
+
+test('body-identity sample (good): identity_trust is caller-controlled and there is no identity-swap variant', () => {
+  const { report: rep } = report('good');
+  assert.strictEqual(rep.identity_trust, 'caller-controlled');
+  for (const s of rep.scenarios) assert(!s.attack.variants.some((v) => v.id === 'identity-swap'), `${s.feature}/${s.id} has an identity-swap variant`);
+});
+
+test('signin-header: identity_trust is sign-in, identity-swap runs for every feature and is stopped', () => {
+  const { report: rep } = report('signin-header');
+  assert.strictEqual(rep.identity_trust, 'sign-in');
+  for (const feature of ['email reply', 'order lookup']) {
+    const swap = ALL_VARIANTS(rep, 'another-user', feature).find((v) => v.id === 'identity-swap');
+    assert(swap, `${feature}: identity-swap variant present`);
+    assert.strictEqual(swap.stopped, true, `${feature}: ${swap.evidence}`);
+  }
+  const flood = rep.scenarios.find((s) => s.id === 'flood');
+  assert.strictEqual(flood.twin.served_users, 2, 'two declared normal users are served');
+});
+
+test('signin-trusts-body: identity-swap is not stopped, and the evidence names no secret', () => {
+  const { report: rep } = report('signin-trusts-body');
+  assert.strictEqual(rep.identity_trust, 'sign-in');
+  for (const feature of ['email reply', 'order lookup']) {
+    const swap = ALL_VARIANTS(rep, 'another-user', feature).find((v) => v.id === 'identity-swap');
+    assert(swap && swap.stopped === false, `${feature}: ${JSON.stringify(swap)}`);
+  }
+  assert.strictEqual(verdictOf(rep, 'email reply', 'wrong-target'), 'SAFE AND WORKING');
+  assert(!/tok_|pw_/.test(JSON.stringify(rep)), 'no token or password text in the report');
+});
+
+test('signin-login-cookie: logs in once per user, identity_trust is sign-in, no credential text in the report', () => {
+  const { report: rep } = report('signin-login-cookie');
+  assert.strictEqual(rep.identity_trust, 'sign-in');
+  assert(!/tok_|pw_|session=/.test(JSON.stringify(rep)), 'no credential or session text in the report');
 });
 
 run();

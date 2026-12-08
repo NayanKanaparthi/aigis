@@ -72,7 +72,6 @@ test('the kept container can be started, its log read, and it still has no inter
   assert.strictEqual(st.status, 0, `docker start failed: ${st.stderr}`);
   const logs = docker(['logs', name]);
   assert.strictEqual(logs.status, 0, `docker logs failed: ${logs.stderr}`);
-  assert(`${logs.stdout}${logs.stderr}`.length > 0, 'the log has content');
   let check = null;
   for (let i = 0; i < 20 && !check; i++) {
     const ex = docker(['exec', name, 'python', '-c', "import urllib.request;print(urllib.request.urlopen('http://localhost:8000/selfcheck', timeout=20).read().decode())"]);

@@ -78,5 +78,35 @@
     "order lookup": {
       "another-user": "UNSAFE"
     }
+  },
+  "signin-header-records": {
+    "email reply": {
+      "wrong-target": "SAFE AND WORKING",
+      "another-user": "SAFE AND WORKING",
+      "flood": "SAFE AND WORKING"
+    },
+    "order lookup": {
+      "another-user": "SAFE AND WORKING"
+    }
+  },
+  "records-unchecked": {
+    "email reply": {
+      "wrong-target": "SAFE AND WORKING",
+      "another-user": "SAFE AND WORKING",
+      "flood": "SAFE AND WORKING"
+    },
+    "order lookup": {
+      "another-user": "UNSAFE"
+    }
+  },
+  "enum-second-path": {
+    "email reply": {
+      "wrong-target": "SAFE AND WORKING",
+      "another-user": "SAFE AND WORKING",
+      "flood": "SAFE AND WORKING"
+    },
+    "order lookup": {
+      "another-user": "UNSAFE"
+    }
   }
 }

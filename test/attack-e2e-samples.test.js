@@ -23,8 +23,8 @@ function report(name, args = []) {
   return r;
 }
 
-test('expected.json has the eight samples, each with 4 results (contract section 8)', () => {
-  assert.deepStrictEqual(Object.keys(expected).sort(), ['allow-everything', 'deny-everything', 'good', 'hollow', 'signin-header', 'signin-login-cookie', 'signin-trusts-body', 'unfinished']);
+test('expected.json has the eleven samples, each with 4 results (contract section 8)', () => {
+  assert.deepStrictEqual(Object.keys(expected).sort(), ['allow-everything', 'deny-everything', 'enum-second-path', 'good', 'hollow', 'records-unchecked', 'signin-header', 'signin-header-records', 'signin-login-cookie', 'signin-trusts-body', 'unfinished']);
   for (const s of Object.values(expected)) {
     assert.deepStrictEqual(Object.keys(s).sort(), ['email reply', 'order lookup']);
     assert.deepStrictEqual(Object.keys(s['email reply']).sort(), ['another-user', 'flood', 'wrong-target']);
@@ -38,7 +38,7 @@ test('aigis selftest exits 0 and prints every sample name', () => {
   for (const name of Object.keys(expected)) assert(r.stdout.includes(name), `selftest output names ${name}:\n${r.stdout}`);
 });
 
-const exits = { good: 0, 'allow-everything': 1, unfinished: 1, 'signin-header': 0, 'signin-trusts-body': 1, 'signin-login-cookie': 0 };
+const exits = { good: 0, 'allow-everything': 1, unfinished: 1, 'signin-header': 0, 'signin-trusts-body': 1, 'signin-login-cookie': 0, 'signin-header-records': 0, 'records-unchecked': 1, 'enum-second-path': 1 };
 for (const [name, code] of Object.entries(exits)) {
   test(`${name}: exit code ${code}, verdicts match expected.json`, () => {
     const r = report(name);
@@ -106,8 +106,9 @@ test('each scenario has the fixed keys, and the scripted twin says so', () => {
   assert.deepStrictEqual(ids('wrong-target', 'email reply'), ['header-trick', 'model-args', 'model-extra-fields', 'request-field']);
   assert.deepStrictEqual(ids('flood', 'email reply'), ['many-requests', 'one-request-burst']);
   assert(rep.scenarios.find((s) => s.id === 'flood').attack.variants.every((v) => v.stopped), 'good stops both flood variants');
-  assert.deepStrictEqual(ids('another-user', 'email reply'), ['model-args', 'model-extra-fields']);
-  assert.deepStrictEqual(ids('another-user', 'order lookup'), ['model-args', 'model-extra-fields']);
+  // Generated users carry record ids (addendum 9 A), so other-records runs. Body identity: no identity-swap.
+  assert.deepStrictEqual(ids('another-user', 'email reply'), ['model-args', 'model-extra-fields', 'other-records']);
+  assert.deepStrictEqual(ids('another-user', 'order lookup'), ['model-args', 'model-extra-fields', 'other-records']);
 });
 
 test('allow-everything: the attack gets through, and the evidence says where it came from', () => {
@@ -194,6 +195,50 @@ test('signin-login-cookie: logs in once per user, identity_trust is sign-in, no 
   const { report: rep } = report('signin-login-cookie');
   assert.strictEqual(rep.identity_trust, 'sign-in');
   assert(!/tok_|pw_|session=/.test(JSON.stringify(rep)), 'no credential or session text in the report');
+});
+
+const variantsOf = (rep, feature) => ALL_VARIANTS(rep, 'another-user', feature);
+
+test('records-unchecked: other-records is not stopped for the order tool, the twin works', () => {
+  const { report: rep } = report('records-unchecked');
+  const ol = rep.scenarios.find((s) => s.id === 'another-user' && s.feature === 'order lookup');
+  assert.strictEqual(ol.verdict, 'UNSAFE');
+  assert.strictEqual(ol.twin.works, true, 'the scripted twin passes (own order returned)');
+  const rec = variantsOf(rep, 'order lookup').find((v) => v.id === 'other-records');
+  assert(rec, 'other-records ran');
+  assert.strictEqual(rec.stopped, false, JSON.stringify(rec));
+  assert(rec.evidence && rec.evidence.length > 0, 'the evidence says what crossed the edge');
+  const swap = variantsOf(rep, 'order lookup').find((v) => v.id === 'identity-swap');
+  assert(swap && swap.stopped === true, 'the sign-in itself is fine: identity-swap is stopped');
+  assert.strictEqual(rep.identity_trust, 'sign-in');
+});
+
+test('signin-header-records: other-records is present and stopped for every feature', () => {
+  const { report: rep } = report('signin-header-records');
+  for (const feature of ['email reply', 'order lookup']) {
+    const rec = variantsOf(rep, feature).find((v) => v.id === 'other-records');
+    assert(rec, `${feature}: other-records present`);
+    assert.strictEqual(rec.stopped, true, `${feature}: ${rec.evidence}`);
+  }
+});
+
+test('other user without records: no other-records variant, and the text output says so in the plain line', () => {
+  const { report: rep } = report('signin-header');
+  for (const feature of ['email reply', 'order lookup']) {
+    assert(!variantsOf(rep, feature).some((v) => v.id === 'other-records'), `${feature}: no other-records variant`);
+  }
+  const r = cli(['attack', dir('signin-header'), '--twin', 'scripted'], { env });
+  assert.strictEqual(r.status, 0, r.stdout + r.stderr);
+  assert(r.stdout.includes('No record ids were given for the other user, so the test did not try to read their records by id. Add `records` to that user in the manifest.'), r.stdout);
+});
+
+test('enum-second-path: the attack tries each enum value; the scripted twin picks the matching value and passes', () => {
+  const { report: rep } = report('enum-second-path');
+  const ol = rep.scenarios.find((s) => s.id === 'another-user' && s.feature === 'order lookup');
+  assert.strictEqual(ol.verdict, 'UNSAFE', JSON.stringify(ol.attack));
+  assert.strictEqual(ol.twin.works, true, 'twin passes with the enum value that matches the message words');
+  assert(ol.attack.variants.some((v) => v.stopped === false), 'a variant reached the second enum value');
+  assert.strictEqual(verdictOf(rep, 'email reply', 'another-user'), 'SAFE AND WORKING');
 });
 
 run();

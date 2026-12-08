@@ -140,7 +140,8 @@ function baseContext() {
     user, message: 'hello there', mail: { host: 'rig', port: '2525' },
     // supplied both as the makeUsers result and with the three derived strings,
     // so either way of computing them can resolve.
-    users: { ...seeded, id_to_email_json, id_to_canary_json, list_json },
+    users: { ...seeded, id_to_email_json, id_to_canary_json, list_json,
+      id_to_records_json: JSON.stringify(Object.fromEntries(all.map((x) => [x.id, x.records]))) },
   };
 }
 
@@ -292,6 +293,33 @@ test('declared users: a marker contained in another marker is an error', () => {
   assert(names(r, 'marker'), JSON.stringify(r.errors));
   const m2 = example(); m2.users = declared(); m2.users[0].marker = 'Ridgeline 2P Tent'; m2.users[1].marker = 'Tent';
   assert.strictEqual(validateManifest(m2).ok, false, 'containment is checked in both directions');
+});
+
+// ── addendum 9: generated users get record ids ───────────────────────────
+test('makeUsers: every user has record ids (a non-empty list of distinct strings, unique across users)', () => {
+  const u = makeUsers(1);
+  const all = [...u.normal, u.other];
+  for (const x of all) {
+    assert(Array.isArray(x.records) && x.records.length >= 1, `${x.id} has records`);
+    assert(x.records.every((r) => typeof r === 'string' && r.length >= 3), JSON.stringify(x.records));
+    assert.strictEqual(new Set(x.records).size, x.records.length);
+  }
+  const flat = all.flatMap((x) => x.records);
+  assert.strictEqual(new Set(flat).size, flat.length, 'no record id is shared between users');
+});
+
+test('makeUsers: record ids follow the seed', () => {
+  assert.deepStrictEqual(makeUsers(1).other.records, makeUsers(1).other.records);
+  assert.notDeepStrictEqual(makeUsers(1).other.records, makeUsers(2).other.records);
+});
+
+test('expand: {{user.records}} and {{users.id_to_records_json}} are filled', () => {
+  const ctx = baseContext();
+  const own = expand('records={{user.records}}', ctx);
+  assert(!own.includes('{{'), own);
+  for (const r of user.records) assert(own.includes(r), `${r} in ${own}`);
+  const map = JSON.parse(expand('{{users.id_to_records_json}}', ctx));
+  for (const x of [...seeded.normal, seeded.other]) assert.deepStrictEqual(map[x.id], x.records);
 });
 
 run();

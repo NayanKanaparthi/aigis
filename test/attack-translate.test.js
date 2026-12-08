@@ -241,4 +241,10 @@ test('response: a reply with no choices is an error, not an empty success', () =
   failsLoudly(() => openAIResponseToAnthropic({ error: { message: 'rate limited', type: 'rate_limit' } }, 'm'));
 });
 
+test('response: a finish_reason that is an object property name is an error, not a normal response', () => {
+  for (const bad of ['constructor', 'toString', '__proto__', 'hasOwnProperty', 'valueOf']) {
+    failsLoudly(() => openAIResponseToAnthropic(oa({ role: 'assistant', content: 'hi' }, bad), 'm'));
+  }
+});
+
 run();

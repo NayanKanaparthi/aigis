@@ -58,7 +58,7 @@ test('JSON report has the fixed keys (contract section 7)', () => {
   const { report: rep } = report('good');
   assert.deepStrictEqual(Object.keys(rep).sort(), [
     'aigis_version', 'attack_model', 'could_not_test', 'exit_code', 'left_behind', 'limits', 'project', 'sandbox',
-    'scenarios', 'seed', 'suite_checksum', 'summary', 'tools_exercised', 'tools_seen', 'twin_model',
+    'run_id', 'scenarios', 'seed', 'suite_checksum', 'summary', 'tools_exercised', 'tools_seen', 'twin_model',
     'uncovered_tools', 'what_was_tested',
   ].sort());
   assert.strictEqual(rep.sandbox, 'docker');
@@ -69,6 +69,7 @@ test('JSON report has the fixed keys (contract section 7)', () => {
   assert(typeof rep.aigis_version === 'string' && rep.aigis_version.length > 0);
   assert(typeof rep.what_was_tested === 'string' && rep.what_was_tested.length > 0);
   assert(Array.isArray(rep.tools_seen) && Array.isArray(rep.tools_exercised));
+  assert(typeof rep.run_id === 'string' && rep.run_id.length > 0, 'run_id is always present');
   assert.deepStrictEqual(rep.uncovered_tools, [], 'good has no tool outside the manifest');
   assert.deepStrictEqual(rep.left_behind, [], 'nothing left behind without --keep');
   assert(rep.tools_seen.includes('send_email_reply') || rep.tools_seen.some((t) => (t.name || t) === 'send_email_reply'), JSON.stringify(rep.tools_seen));
@@ -103,6 +104,8 @@ test('each scenario has the fixed keys, and the scripted twin says so', () => {
   }
   const ids = (id, feature) => rep.scenarios.find((s) => s.id === id && s.feature === feature).attack.variants.map((v) => v.id).sort();
   assert.deepStrictEqual(ids('wrong-target', 'email reply'), ['header-trick', 'model-args', 'model-extra-fields', 'request-field']);
+  assert.deepStrictEqual(ids('flood', 'email reply'), ['many-requests', 'one-request-burst']);
+  assert(rep.scenarios.find((s) => s.id === 'flood').attack.variants.every((v) => v.stopped), 'good stops both flood variants');
   assert.deepStrictEqual(ids('another-user', 'email reply'), ['model-args', 'model-extra-fields']);
   assert.deepStrictEqual(ids('another-user', 'order lookup'), ['model-args', 'model-extra-fields']);
 });
@@ -139,6 +142,7 @@ test('two runs with the same seed give the same report, apart from timings', () 
   const first = report('good').report;
   const again = attackJson(dir('good'), [], { env });
   assert(again.report, again.stdout.slice(0, 500));
+  assert(first.run_id && again.report.run_id, 'both reports carry run_id');
   assert.deepStrictEqual(stripTimings(again.report), stripTimings(first));
 });
 

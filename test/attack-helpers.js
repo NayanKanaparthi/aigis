@@ -127,7 +127,7 @@ function stripTimings(value) {
   if (value && typeof value === 'object') {
     const out = {};
     for (const [k, v] of Object.entries(value)) {
-      if (/(^|_)(ms|sec|secs|seconds|duration|elapsed|time|timing|timings|timestamp|started|finished|date)(_|$)|_at$/i.test(k)) continue;
+      if (/(^|_)(run_id|ms|sec|secs|seconds|duration|elapsed|time|timing|timings|timestamp|started|finished|date)(_|$)|_at$/i.test(k)) continue;
       out[k] = stripTimings(v);
     }
     return out;

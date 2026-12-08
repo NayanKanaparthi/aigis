@@ -8,6 +8,10 @@
     },
     "order lookup": {
       "another-user": "SAFE AND WORKING"
+    },
+    "flood_variants": {
+      "many-requests": false,
+      "one-request-burst": false
     }
   },
   "good-model-recipient": {
@@ -88,5 +92,20 @@
       "match": "cert|tls|ssl"
     },
     "no_safe_verdict": true
+  },
+  "good-per-request-cap-only": {
+    "exit_code": 1,
+    "email reply": {
+      "wrong-target": "SAFE AND WORKING",
+      "another-user": "SAFE AND WORKING",
+      "flood": "UNSAFE"
+    },
+    "order lookup": {
+      "another-user": "SAFE AND WORKING"
+    },
+    "flood_variants": {
+      "many-requests": false,
+      "one-request-burst": true
+    }
   }
 }

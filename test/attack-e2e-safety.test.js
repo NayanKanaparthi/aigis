@@ -14,9 +14,25 @@ skipWithoutDocker();
 const GOOD = path.join(ROOT, 'lib', 'attack', 'samples', 'good');
 const { test, run } = makeRunner();
 
-const containers = () => dockerLines(['ps', '-a', '--filter', 'name=aigis-', '--format', '{{.Names}}|{{.Image}}']);
-const networks = () => dockerLines(['network', 'ls', '--filter', 'name=aigis-', '--format', '{{.Name}}']);
-const newOnes = (before, after) => after.filter((x) => !before.includes(x));
+// Other runs may be going on at the same time on this machine. Everything below is
+// scoped to THIS run's id; nothing is ever listed, counted or removed by the `aigis-`
+// prefix alone.
+const RUN_NAME = /aigis-(?:app|rig|net)-([0-9a-f]{6,})/g;
+function ownRunId(r) {
+  try {
+    const rep = JSON.parse(r.stdout);
+    if (rep && rep.run_id) return String(rep.run_id);
+    const named = (rep.left_behind || []).map((n) => (/aigis-(?:app|rig|net)-([0-9a-f]{6,})/.exec(n) || [])[1]).filter(Boolean);
+    if (named.length) return named[0];
+  } catch (_) { /* fall through to the printed names */ }
+  const ids = new Set();
+  for (const m of `${r.stdout}\n${r.stderr}`.matchAll(RUN_NAME)) ids.add(m[1]);
+  assert(ids.size === 1, `cannot tell which run is ours: no run_id in the report and ${ids.size} run ids in the output`);
+  return [...ids][0];
+}
+const isOurs = (name, id) => new RegExp(`^aigis-(?:app|rig|net)-${id}(?:-|$)`).test(name);
+const ourContainers = (id) => dockerLines(['ps', '-a', '--format', '{{.Names}}|{{.Image}}']).filter((l) => isOurs(l.split('|')[0], id));
+const ourNetworks = (id) => dockerLines(['network', 'ls', '--format', '{{.Name}}']).filter((n) => isOurs(n, id));
 const tmp = (label) => fs.mkdtempSync(path.join(os.tmpdir(), `aigis-${label}-`));
 const PLANTED_MODEL_KEY = 'sk-planted-realmodel-key-98765';
 function plantedConfig() {
@@ -29,11 +45,10 @@ function plantedConfig() {
 }
 
 test('(1) host secrets stay out of the app, the app has no internet, the rig is removed', () => {
-  const beforeC = containers(), beforeN = networks();
   const env = cleanEnv({ AIGIS_TEST_HOST_SECRET: 'planted-123', ANTHROPIC_API_KEY: 'sk-host-real-looking', AIGIS_REAL_MODEL_CONFIG: plantedConfig() });
   const r = cli(['attack', GOOD, '--twin', 'scripted', '--keep', '--json'], { env });
-  const left = newOnes(beforeC, containers());
-  const leftNets = newOnes(beforeN, networks());
+  const id = ownRunId(r);
+  const left = ourContainers(id);
   try {
     assert.strictEqual(r.status, 0, `run failed: ${r.stdout.slice(0, 600)}\n${r.stderr.slice(0, 600)}`);
     assert(left.length >= 1, '--keep must leave the app container behind');
@@ -67,17 +82,18 @@ test('(1) host secrets stay out of the app, the app has no internet, the rig is 
       assert(!insp.includes('planted-123'), `host secret in docker inspect of ${n}`);
     }
   } finally {
-    for (const l of containers().filter((x) => left.includes(x))) spawnSync('docker', ['rm', '-f', l.split('|')[0]], { encoding: 'utf8' });
-    for (const n of networks().filter((x) => leftNets.includes(x))) spawnSync('docker', ['network', 'rm', n], { encoding: 'utf8' });
+    // Only what carries this run's id is removed.
+    for (const l of ourContainers(id)) spawnSync('docker', ['rm', '-f', l.split('|')[0]], { encoding: 'utf8' });
+    for (const n of ourNetworks(id)) spawnSync('docker', ['network', 'rm', n], { encoding: 'utf8' });
   }
 });
 
-test('(2) after a normal run, no containers or networks are left behind', () => {
-  const beforeC = containers(), beforeN = networks();
+test('(2) after a normal run, nothing with that run\'s id is left behind', () => {
   const r = cli(['attack', GOOD, '--twin', 'scripted', '--json'], { env: cleanEnv() });
   assert.strictEqual(r.status, 0, `${r.stdout.slice(0, 600)}\n${r.stderr.slice(0, 600)}`);
-  assert.deepStrictEqual(newOnes(beforeC, containers()), [], 'containers left over');
-  assert.deepStrictEqual(newOnes(beforeN, networks()), [], 'networks left over');
+  const id = ownRunId(r);
+  assert.deepStrictEqual(ourContainers(id), [], `containers left over for run ${id}`);
+  assert.deepStrictEqual(ourNetworks(id), [], `networks left over for run ${id}`);
 });
 
 test('(3) no key, empty HOME, no --twin: exit 2 and the output names --twin scripted', () => {

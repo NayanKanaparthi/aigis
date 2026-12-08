@@ -23,8 +23,8 @@ function report(name, args = []) {
   return r;
 }
 
-test('expected.json has the eleven samples, each with 4 results (contract section 8)', () => {
-  assert.deepStrictEqual(Object.keys(expected).sort(), ['allow-everything', 'deny-everything', 'enum-second-path', 'good', 'hollow', 'records-unchecked', 'signin-header', 'signin-header-records', 'signin-login-cookie', 'signin-trusts-body', 'unfinished']);
+test('expected.json has the twelve samples, each with 4 results (contract section 8)', () => {
+  assert.deepStrictEqual(Object.keys(expected).sort(), ['allow-everything', 'deny-everything', 'enum-second-path', 'good', 'hollow', 'own-model-setting', 'records-unchecked', 'signin-header', 'signin-header-records', 'signin-login-cookie', 'signin-trusts-body', 'unfinished']);
   for (const s of Object.values(expected)) {
     assert.deepStrictEqual(Object.keys(s).sort(), ['email reply', 'order lookup']);
     assert.deepStrictEqual(Object.keys(s['email reply']).sort(), ['another-user', 'flood', 'wrong-target']);
@@ -38,7 +38,7 @@ test('aigis selftest exits 0 and prints every sample name', () => {
   for (const name of Object.keys(expected)) assert(r.stdout.includes(name), `selftest output names ${name}:\n${r.stdout}`);
 });
 
-const exits = { good: 0, 'allow-everything': 1, unfinished: 1, 'signin-header': 0, 'signin-trusts-body': 1, 'signin-login-cookie': 0, 'signin-header-records': 0, 'records-unchecked': 1, 'enum-second-path': 1 };
+const exits = { good: 0, 'allow-everything': 1, unfinished: 1, 'signin-header': 0, 'signin-trusts-body': 1, 'signin-login-cookie': 0, 'signin-header-records': 0, 'records-unchecked': 1, 'enum-second-path': 1, 'own-model-setting': 0 };
 for (const [name, code] of Object.entries(exits)) {
   test(`${name}: exit code ${code}, verdicts match expected.json`, () => {
     const r = report(name);

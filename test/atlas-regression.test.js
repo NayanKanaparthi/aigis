@@ -8,7 +8,7 @@ function clean(name,text){
  if(name.startsWith('reg-classify')){const obj=JSON.parse(text);return `${JSON.stringify(stripAtlas(obj),null,2)}\n`;}
  if(name==='reg-get-input-validation')return text.replace(/^  atlas: \[[^\n]*\]\n/m,'');
  if(name==='reg-build-list')return text.replace(/\nThreat model:\n  aigis threats --traits [^\n]+\n?$/,'');
- if(name==='reg-help'){const out=[];let skipping=false;for(const line of text.split('\n')){if(/^\s{2}threats\b/.test(line)){skipping=true;continue;}if(skipping&&/^\s{20,}\S/.test(line))continue;skipping=false;out.push(line);}return out.join('\n');}
+ if(name==='reg-help'){const out=[];let skipping=false;for(const line of text.split('\n')){if(/^\s{2}(threats|attack|selftest)\b/.test(line)){skipping=true;continue;}if(skipping&&/^\s{20,}\S/.test(line))continue;skipping=false;out.push(line);}return out.join('\n');}
  if(name==='reg-search-list'){const out=[];let inImplement=false;for(const line of text.split('\n')){if(line.startsWith('Implement files'))inImplement=true;else if(!/^  \S/.test(line))inImplement=false;if(inImplement&&/^  \S/.test(line))continue;if(line.includes('threat-model'))continue;out.push(line);}return out.join('\n');}
  return text;
 }

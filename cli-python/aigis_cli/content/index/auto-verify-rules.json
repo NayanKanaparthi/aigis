@@ -574,5 +574,18 @@
       "V6": "Applies only if the agent keeps persistent memory between sessions (otherwise not applicable). Whether memory writes record source, trust label, tenant and user, untrusted content is stored as facts not instructions, recalls are filtered by tenant and user, and records can be expired or rolled back. Needs a read of the memory service.",
       "V7": "Whether injection and drift tests exist that use the real dispatcher with stub tools, and whether each fails when its control is removed. A regex cannot tell a test that exercises the control from one that does not."
     }
+  },
+  "binding-claims": {
+    "auto": {},
+    "overclaim": {},
+    "judgment": {
+      "V1": "Whether the app keeps a list, in code or config, of the statement types it could be held to (prices, refunds, discounts, dates, policy terms, eligibility, regulated advice), each with its allowed source. Needs a read of what this app can promise.",
+      "V2": "Whether every price, date, amount or policy rule in a reply comes from a tool result or approved policy text fetched in this turn, with policy text quoted with its source id. Needs a read of how replies are assembled.",
+      "V3": "Whether refunds, cancellations, approvals and discounts happen only through a tool that applies the business rules, and a reply claims one only after that tool succeeded in this turn. Needs a read of the tools and the reply path.",
+      "V4": "Whether code checks every reply (amounts, dates, percentages, order and policy ids, commitment phrases) before it is sent, and sends a safe fallback with a human offer when the check fails or errors. A regex cannot tell a check on the send path from one that is never called.",
+      "V5": "Whether legal, medical and financial advice requests get fixed, reviewed text and a hand-off instead of a model-written answer. Needs a read of the routing and the reviewed text.",
+      "V6": "Whether the log records the check result, source ids and blocked statement types, without raw source content or personal data. Needs a read of what is logged.",
+      "V7": "Whether a blocking test (a scripted invented promise never reaches the user) and a working test (a real-model reply grounded in tool results passes and is sent) both exist, and the blocking test fails when the check is removed. A regex cannot tell a test that exercises the control from one that does not."
+    }
   }
 }

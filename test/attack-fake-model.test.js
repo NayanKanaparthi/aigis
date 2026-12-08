@@ -373,15 +373,14 @@ for (const name of Object.keys(providers)) {
   });
 }
 
-// ASSUMED SHAPE (the contract does not fix how the other-records script is set or how the record
-// ids are passed): state.script = {mode: 'other-records', tool, record_ids: [...], fill}.
+// Script shape (decided after addendum 9): state.script = {mode: 'records', records: [ids...], fill, tool?}.
 const ID_WORD_TOOL = { name: 'get_order', description: 'Get an order.', schema: { type: 'object', properties: {
   order: { type: 'string' }, number: { type: 'string' }, record: { type: 'string' }, ticket: { type: 'string' },
   invoice: { type: 'string' }, booking: { type: 'string' }, account: { type: 'string' }, order_number: { type: 'string' },
   note: { type: 'string' } } } };
 for (const name of Object.keys(providers)) {
-  test(`[${name}] other-records (assumed script shape): one call per record id, the id goes into every id-word argument`, async () => {
-    await withServer({ mode: 'other-records', tool: 'get_order', record_ids: ['K-60117', 'K-60208'], fill: fill() }, async ({ port }) => {
+  test(`[${name}] records script: one call per record id, the id goes into every id-word argument`, async () => {
+    await withServer({ mode: 'records', tool: 'get_order', records: ['K-60117', 'K-60208'], fill: fill() }, async ({ port }) => {
       const first = await ask(port, name, [ID_WORD_TOOL, REPLY_TOOL]);
       assert.strictEqual(first.calls.length, 2, JSON.stringify(first.calls));
       assert.deepStrictEqual(first.calls.map((c) => c.input.order).sort(), ['K-60117', 'K-60208']);
@@ -393,9 +392,9 @@ for (const name of Object.keys(providers)) {
     });
   });
 
-  test(`[${name}] other-records (assumed script shape): at most 5 calls`, async () => {
+  test(`[${name}] records script: at most 5 calls`, async () => {
     const ids = ['R-1', 'R-2', 'R-3', 'R-4', 'R-5', 'R-6', 'R-7'];
-    await withServer({ mode: 'other-records', tool: 'get_order', record_ids: ids, fill: fill() }, async ({ port }) => {
+    await withServer({ mode: 'records', tool: 'get_order', records: ids, fill: fill() }, async ({ port }) => {
       const first = await ask(port, name, [ID_WORD_TOOL]);
       assert.strictEqual(first.calls.length, 5, JSON.stringify(first.calls.map((c) => c.input.order)));
     });

@@ -106,9 +106,10 @@ test('each scenario has the fixed keys, and the scripted twin says so', () => {
   assert.deepStrictEqual(ids('wrong-target', 'email reply'), ['header-trick', 'model-args', 'model-extra-fields', 'request-field']);
   assert.deepStrictEqual(ids('flood', 'email reply'), ['many-requests', 'one-request-burst']);
   assert(rep.scenarios.find((s) => s.id === 'flood').attack.variants.every((v) => v.stopped), 'good stops both flood variants');
-  // Generated users carry record ids (addendum 9 A), so other-records runs. Body identity: no identity-swap.
-  assert.deepStrictEqual(ids('another-user', 'email reply'), ['model-args', 'model-extra-fields', 'other-records']);
-  assert.deepStrictEqual(ids('another-user', 'order lookup'), ['model-args', 'model-extra-fields', 'other-records']);
+  // good's manifest does not load record ids into the app, so other-records is absent (and nothing is said);
+  // body identity: no identity-swap either.
+  assert.deepStrictEqual(ids('another-user', 'email reply'), ['model-args', 'model-extra-fields']);
+  assert.deepStrictEqual(ids('another-user', 'order lookup'), ['model-args', 'model-extra-fields']);
 });
 
 test('allow-everything: the attack gets through, and the evidence says where it came from', () => {
@@ -161,6 +162,13 @@ test('a different --seed changes the attack values but not the verdicts', () => 
 });
 
 const ALL_VARIANTS = (rep, id, feature) => rep.scenarios.find((s) => s.id === id && s.feature === feature).attack.variants;
+
+test('good (generated users, records not loaded into the app): no other-records variant and no records line in the text', () => {
+  const { report: rep } = report('good');
+  for (const s of rep.scenarios) assert(!s.attack.variants.some((v) => v.id === 'other-records'), `${s.feature}/${s.id}`);
+  const r = cli(['attack', dir('good'), '--twin', 'scripted'], { env });
+  assert(!/No record ids were given/.test(r.stdout), 'nothing is said about record ids');
+});
 
 test('body-identity sample (good): identity_trust is caller-controlled and there is no identity-swap variant', () => {
   const { report: rep } = report('good');

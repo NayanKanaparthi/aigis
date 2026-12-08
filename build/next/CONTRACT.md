@@ -22,6 +22,7 @@ A "trait" is a label such as `uses-llm` or `is-agentic`. Traits decide which gui
 - Same folder, same output, every time. Files are walked in sorted order. Skip the same folders that `lib/auto-verify.js` skips (`node_modules`, `.venv`, `venv`, `__pycache__`, `.git`, `dist`, `build`, hidden folders and the rest of its list).
 - Languages: Python (`.py`), JavaScript (`.js`, `.mjs`, `.cjs`, `.jsx`) and TypeScript (`.ts`, `.tsx`). Other files are counted as "not scanned" by extension.
 - A file that fails to parse is listed under `files_failed` with the reason. It does not stop the scan.
+- A source file larger than 2 MB is not parsed. It is listed under `files_failed` with a reason that says it is too large, so the reader sees what was skipped. (Added 2026-12-08 after review: the builder had added this guard without a contract line. It is kept because a huge generated file should not stall a scan, and it is now tested.)
 
 ## 4. Parser choice (decided)
 - **Tree-sitter through WebAssembly** (`web-tree-sitter` plus the Python, JavaScript and TypeScript grammar files). WebAssembly needs no compiler on the user's machine. Check each package's license; only MIT, Apache-2.0 or ISC are acceptable. Do not copy code from Graphify.
@@ -88,8 +89,9 @@ JSON (`--json`, or when the output is not a terminal): the existing classify obj
 9. A syntax-error file is listed under `files_failed` and the scan still finishes.
 10. A folder of 500 small files scans in under 10 seconds.
 11. Without `--scan`, every existing classify test passes unchanged. `npm test` passes.
-12. `python -m aigis_cli classify --scan <dir>` prints a pointer to the Node CLI and exits non-zero (this needs a small `__main__.py` in the Python package, which is in scope). The existing Python tests still pass.
+12. `python -m aigis_cli classify --scan <dir>` prints a pointer to the Node CLI and exits non-zero (this needs a small `__main__.py` in the Python package, which is in scope). The repo has no separate Python test suite; the Python CLI is checked by `test/atlas-python-parity.test.js` inside `npm test`. That file must pass and must really run Python (its output shows `RAN`, not `SKIP`). (Corrected 2026-12-08 after review: the first wording, "the existing Python tests still pass", named a suite that does not exist.)
 13. With `.aigisrc.json` holding `removed_traits` for `processes-pii` with a reason, the scan of `v3-P1-1` still reports the evidence, the final list lacks `processes-pii`, and its status is `removed-by-user`. An entry with an empty reason is rejected with a clear error. Nothing else removes a trait: `--traits` without the trait, and a description without it, both leave a scan-found trait in place.
+15. A 3 MB `.js` file in the scanned folder is listed under `files_failed` with a reason that mentions its size, the scan finishes, and evidence from the other files is still reported.
 14. The run makes no network call (the test runs it with a proxy setting that points nowhere and it still works).
 
 ## 8. Not allowed

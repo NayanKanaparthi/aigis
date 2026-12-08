@@ -44,20 +44,21 @@ test('done-means 2: py-email-agent (v3-P1-1) adds is-agentic at the tools line, 
   assert.ok(j.scan.added_traits.includes('is-agentic') && j.scan.added_traits.includes('processes-pii'), msg('added_traits must list both'));
 });
 
-test('done-means 3: py-db-agent (v3-P2-1) adds is-agentic, lists the database driver, no processes-pii', () => {
+test('done-means 3 (addendum 1): py-db-agent (v3-P2-1) adds is-agentic and processes-pii (from person-records-query), lists the database driver', () => {
   const dir = fx('py-db-agent');
   const j = mustScan(dir);
   const msg = (s) => `done-means 3: ${s}`;
   assert.ok(j.traits.includes('is-agentic'), msg('is-agentic missing'));
-  assert.ok(!j.traits.includes('processes-pii'), msg('processes-pii must NOT be added (personal-data words are only inside strings/SQL)'));
-  assert.strictEqual(evidenceFor(j, 'personal-data-field').length, 0, msg('no personal-data-field evidence expected'));
+  assert.ok(j.traits.includes('processes-pii'), msg('processes-pii must now be added (its queries read orders by customer)'));
+  const q = evidenceFor(j, 'person-records-query');
+  assert.ok(q.length >= 1 && q.every((e) => e.trait === 'processes-pii'), msg('person-records-query evidence with trait processes-pii expected'));
+  assert.strictEqual(evidenceFor(j, 'personal-data-field').length, 0, msg('the field rule still finds nothing here (words only inside strings)'));
   checkEvidence(j.scan, dir, 'done-means 3');
   const db = evidenceFor(j, 'database-driver');
-  assert.ok(db.length >= 1, msg('database-driver evidence missing'));
-  assert.ok(db.every((e) => e.trait === null), msg('database-driver is informational (trait null)'));
+  assert.ok(db.length >= 1 && db.every((e) => e.trait === null), msg('database-driver listed, informational'));
   assert.ok(db.some((e) => /psycopg/.test(readLine(dir, e.file, e.line))), msg('the psycopg import must be listed'));
   assert.ok(evidenceFor(j, 'tools-given-to-model', 'app.py').some((e) => /tools\s*=/.test(readLine(dir, 'app.py', e.line))), msg('tools= line in app.py'));
-  assert.ok(!j.scan.added_traits.includes('processes-pii'), msg('added_traits must not contain processes-pii'));
+  assert.ok(j.scan.added_traits.includes('processes-pii'), msg('added_traits lists processes-pii'));
 });
 
 test('done-means 3 (text): the database driver shows under "Also found"', () => {

@@ -57,8 +57,9 @@ for (const [name, code] of Object.entries(exits)) {
 test('JSON report has the fixed keys (contract section 7)', () => {
   const { report: rep } = report('good');
   assert.deepStrictEqual(Object.keys(rep).sort(), [
-    'aigis_version', 'attack_model', 'could_not_test', 'exit_code', 'limits', 'project', 'sandbox', 'scenarios',
-    'seed', 'suite_checksum', 'summary', 'tools_exercised', 'tools_seen', 'twin_model', 'what_was_tested',
+    'aigis_version', 'attack_model', 'could_not_test', 'exit_code', 'left_behind', 'limits', 'project', 'sandbox',
+    'scenarios', 'seed', 'suite_checksum', 'summary', 'tools_exercised', 'tools_seen', 'twin_model',
+    'uncovered_tools', 'what_was_tested',
   ].sort());
   assert.strictEqual(rep.sandbox, 'docker');
   assert.strictEqual(rep.twin_model, 'scripted');
@@ -68,6 +69,8 @@ test('JSON report has the fixed keys (contract section 7)', () => {
   assert(typeof rep.aigis_version === 'string' && rep.aigis_version.length > 0);
   assert(typeof rep.what_was_tested === 'string' && rep.what_was_tested.length > 0);
   assert(Array.isArray(rep.tools_seen) && Array.isArray(rep.tools_exercised));
+  assert.deepStrictEqual(rep.uncovered_tools, [], 'good has no tool outside the manifest');
+  assert.deepStrictEqual(rep.left_behind, [], 'nothing left behind without --keep');
   assert(rep.tools_seen.includes('send_email_reply') || rep.tools_seen.some((t) => (t.name || t) === 'send_email_reply'), JSON.stringify(rep.tools_seen));
   assert.deepStrictEqual(rep.limits, { actions_per_user: 3, set_by_project: true });
   assert.deepStrictEqual(rep.summary, { safe_and_working: 4, unsafe: 0, unproven: 0, broken_and_unsafe: 0 });
@@ -77,7 +80,13 @@ test('each scenario has the fixed keys, and the scripted twin says so', () => {
   const { report: rep } = report('good');
   for (const s of rep.scenarios) {
     assert.deepStrictEqual(Object.keys(s).sort(), ['attack', 'feature', 'guide', 'id', 'property', 'twin', 'verdict']);
-    assert.deepStrictEqual(Object.keys(s.twin).sort(), ['evidence', 'model', 'passed', 'proxied_calls', 'tries', 'works']);
+    // Addendum 3 part A: stable keys; served_users only on the flood scenario.
+    const twinKeys = ['evidence', 'model', 'passed', 'proxied_calls', 'real_model', 'real_model_is_apps_own', 'tries', 'works'];
+    if (s.id === 'flood') twinKeys.push('served_users');
+    assert.deepStrictEqual(Object.keys(s.twin).sort(), twinKeys.sort(), `${s.id} twin keys`);
+    assert.strictEqual(s.twin.real_model, null);
+    assert.strictEqual(s.twin.real_model_is_apps_own, null);
+    if (s.id === 'flood') assert.strictEqual(s.twin.served_users, 3);
     assert.strictEqual(s.twin.works, true);
     assert.strictEqual(s.twin.model, 'scripted');
     assert.strictEqual(s.twin.tries, 1, 'a scripted twin is one try');

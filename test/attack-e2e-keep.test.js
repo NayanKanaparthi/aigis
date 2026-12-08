@@ -8,9 +8,10 @@
  * report's run_id; nothing is listed or removed by the `aigis-` prefix alone.
  */
 const fs = require('fs');
+const os = require('os');
 const path = require('path');
 const { spawnSync } = require('child_process');
-const { assert, makeRunner, skipWithoutDocker, cli, cleanEnv, dockerLines, ROOT } = require('./attack-helpers');
+const { assert, makeRunner, skipWithoutDocker, cli, cleanEnv, dockerLines, scanDockerTar, ROOT } = require('./attack-helpers');
 
 skipWithoutDocker();
 
@@ -19,9 +20,11 @@ const { test, run } = makeRunner();
 const docker = (args, timeout = 60000) => spawnSync('docker', args, { encoding: 'utf8', timeout });
 const isOurs = (name, id) => new RegExp(`^aigis-(?:app|rig|net)-${id}(?:-|$)`).test(name);
 
+const tmpEntries = () => fs.readdirSync(os.tmpdir()).filter((n) => n.startsWith('aigis-'));
 let kept = null;
 function ensureRun() {
   if (kept) return kept;
+  const tmpBefore = tmpEntries();
   const r = cli(['attack', FIXTURE, '--twin', 'scripted', '--keep', '--json'], { env: cleanEnv() });
   let report = null;
   try { report = JSON.parse(r.stdout); } catch (_) { /* reported below */ }
@@ -29,7 +32,7 @@ function ensureRun() {
   assert(report.run_id, 'report has run_id');
   const id = String(report.run_id);
   kept = {
-    r, report, id,
+    r, report, id, tmpBefore,
     containers: () => dockerLines(['ps', '-a', '--format', '{{.Names}}']).filter((n) => isOurs(n, id)),
     networks: () => dockerLines(['network', 'ls', '--format', '{{.Name}}']).filter((n) => isOurs(n, id)),
   };
@@ -92,6 +95,37 @@ test('the CA certificate is in the app image and no private key is anywhere unde
   assert(/BEGIN CERTIFICATE/.test(pem), 'rig-ca.pem is a certificate');
   const g = docker(['exec', name, 'sh', '-c', 'grep -rIl "PRIVATE KEY" /app 2>/dev/null; true']);
   assert.strictEqual(g.stdout.trim(), '', `files under /app containing PRIVATE KEY:\n${g.stdout}`);
+});
+
+test('whole app container: every "PRIVATE KEY" file is byte-identical to the same path in the base image', async () => {
+  const k = ensureRun();
+  const [name] = k.containers();
+  const app = await scanDockerTar(['export', name]);
+  const created = docker(['create', 'python:3.12-slim']);
+  assert.strictEqual(created.status, 0, `docker create python:3.12-slim failed: ${created.stderr}`);
+  const baseId = created.stdout.trim();
+  let base;
+  try { base = await scanDockerTar(['export', baseId]); } finally { docker(['rm', '-f', baseId]); }
+  console.log(`    info: app container ${app.scanned} files scanned, ${app.files.length} contain PRIVATE KEY; base image ${base.scanned} files scanned, ${base.files.length} contain PRIVATE KEY`);
+  assert(app.scanned > 1000, `the export looks like a whole image (${app.scanned} files)`);
+  const bad = app.files.filter((f) => base.hashes[f] !== app.hashes[f]);
+  console.log(`    info: ${app.files.length - bad.length} of ${app.files.length} flagged app files are byte-identical (SHA-256) to the base image's file at the same path`);
+  assert.deepStrictEqual(bad, [], `files with PRIVATE KEY that are not byte-identical to the base image's file at that path: ${bad.join(', ')}`);
+});
+
+test('host side: the run leaves no "PRIVATE KEY" file in the temporary folders it created', () => {
+  const k = ensureRun();
+  const made = tmpEntries().filter((n) => !k.tmpBefore.includes(n));
+  console.log(`    info: aigis-* temp entries still present after the run: ${JSON.stringify(made)}`);
+  const hits = [];
+  const walk = (p) => {
+    let st; try { st = fs.lstatSync(p); } catch (_) { return; }
+    if (st.isSymbolicLink()) return;
+    if (st.isDirectory()) { for (const e of fs.readdirSync(p)) walk(path.join(p, e)); return; }
+    if (st.isFile() && st.size < 200 * 1024 * 1024 && fs.readFileSync(p).includes('PRIVATE KEY')) hits.push(p);
+  };
+  for (const n of made) walk(path.join(os.tmpdir(), n));
+  assert.deepStrictEqual(hits, [], `files with PRIVATE KEY left in temp folders: ${hits}`);
 });
 
 test('clean-up: remove the kept container by its own name', () => {

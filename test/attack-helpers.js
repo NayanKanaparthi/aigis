@@ -141,4 +141,84 @@ function dockerLines(args) {
   return r.status === 0 ? r.stdout.split('\n').map((l) => l.trim()).filter(Boolean) : [];
 }
 
-module.exports = { attackJson, verdictOf, stripTimings, dockerLines, assert, ROOT, makeRunner, makeState, listen, close, httpPost, dockerAvailable, skipWithoutDocker, cli, cleanEnv };
+/**
+ * Scan a tar stream and list every regular file whose content contains `needle`.
+ * `source(onData)` must start the stream and call onData(chunk); it returns a promise that
+ * settles when the stream ends. Pure Node: a small tar reader, no files written.
+ */
+function scanTar(source, needle = 'PRIVATE KEY') {
+  const pat = Buffer.from(needle);
+  const files = [];
+  const hashes = {};   // path -> sha256 of the content, for files that contain the needle
+  let scanned = 0;
+  let buf = Buffer.alloc(0);
+  let skip = 0;
+  let cur = null;      // regular file body being scanned
+  let special = null;  // GNU long name / pax header body being collected
+  let longName = null, paxPath = null;
+  const cstr = (b) => { const i = b.indexOf(0); return b.toString('utf8', 0, i === -1 ? b.length : i); };
+  const octal = (b) => parseInt(cstr(b).trim() || '0', 8);
+  function feed() {
+    for (;;) {
+      if (skip > 0) {
+        const n = Math.min(skip, buf.length);
+        buf = buf.subarray(n); skip -= n;
+        if (skip > 0) return;
+        continue;
+      }
+      if (special) {
+        if (buf.length < special.size) return;
+        const body = buf.subarray(0, special.size).toString('utf8');
+        buf = buf.subarray(special.size); skip = special.pad;
+        if (special.kind === 'L') longName = body.replace(/\0+$/, '');
+        else if (special.kind === 'x') { const m = /\d+ path=([^\n]*)\n/.exec(body); if (m) paxPath = m[1]; }
+        special = null; continue;
+      }
+      if (cur) {
+        if (!buf.length) return;
+        const take = Math.min(cur.remaining, buf.length);
+        const chunk = buf.subarray(0, take);
+        cur.hash.update(chunk);
+        if (!cur.hit && Buffer.concat([cur.tail, chunk]).includes(pat)) cur.hit = true;
+        const keep = pat.length - 1;
+        cur.tail = Buffer.from(Buffer.concat([cur.tail, chunk]).subarray(-keep));
+        cur.remaining -= take; buf = buf.subarray(take);
+        if (cur.remaining > 0) return;
+        if (cur.hit) { files.push(cur.name); hashes[cur.name] = cur.hash.digest('hex'); }
+        scanned++; skip = cur.pad; cur = null; continue;
+      }
+      if (buf.length < 512) return;
+      const h = buf.subarray(0, 512);
+      buf = buf.subarray(512);
+      if (h.every((x) => x === 0)) continue;
+      const type = String.fromCharCode(h[156] || 48);
+      const size = octal(h.subarray(124, 136));
+      const pad = (512 - (size % 512)) % 512;
+      let name = cstr(h.subarray(0, 100));
+      const prefix = cstr(h.subarray(345, 500));
+      if (prefix) name = `${prefix}/${name}`;
+      if (type === 'L' || type === 'x') { special = { kind: type, size, pad }; continue; }
+      if (type === 'g') { skip = size + pad; continue; }
+      if (longName) { name = longName; longName = null; }
+      if (paxPath) { name = paxPath; paxPath = null; }
+      if ((type === '0' || type === '7') && size > 0) cur = { name, remaining: size, pad, hit: false, tail: Buffer.alloc(0), hash: require('crypto').createHash('sha256') };
+      else skip = size + pad;
+    }
+  }
+  return source((d) => { buf = buf.length ? Buffer.concat([buf, d]) : d; feed(); }).then(() => ({ files, scanned, hashes }));
+}
+
+/** Stream `docker <args>` (a tar on stdout, e.g. `export <container>`) through scanTar. */
+function scanDockerTar(args, needle) {
+  const { spawn } = require('child_process');
+  return scanTar((onData) => new Promise((resolve, reject) => {
+    const child = spawn('docker', args, { stdio: ['ignore', 'pipe', 'pipe'] });
+    let err = '';
+    child.stderr.on('data', (d) => { err += d; });
+    child.stdout.on('data', (d) => { try { onData(d); } catch (e) { child.kill(); reject(e); } });
+    child.on('error', reject);
+    child.on('close', (code) => (code === 0 ? resolve() : reject(new Error(`docker ${args.join(' ')} exited ${code}: ${err.slice(0, 300)}`))));
+  }), needle);
+}
+
+module.exports = { scanTar, scanDockerTar, attackJson, verdictOf, stripTimings, dockerLines, assert, ROOT, makeRunner, makeState, listen, close, httpPost, dockerAvailable, skipWithoutDocker, cli, cleanEnv };

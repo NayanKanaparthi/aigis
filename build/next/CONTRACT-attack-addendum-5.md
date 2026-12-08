@@ -14,3 +14,6 @@
 
 **Done means (replaces line 14).**
 14. After `aigis init claude-code` in an empty folder, the written skill contains the four points above. The block is at most 300 characters. `content/skills/core.md` is at most 5,950 characters. The checksum and refresh behaviour work as before (the tests that pin them are updated by the test writer for this intended change only).
+
+## B. One more clarification (raised by the test writer)
+`uncovered_tools` lists every tool the app offers that no feature in the manifest names, whether the attacks on it were stopped or not. It is about coverage. An unsafe one also appears as a scenario under `tools not in the manifest`.

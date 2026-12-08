@@ -13,6 +13,8 @@ Areas also map to MITRE ATLAS mitigations. MITRE ATLAS is a threat catalog, not 
 
 When building a new AI/LLM feature, or auditing one. Do this BEFORE writing the LLM call, not after.
 
+Tools/user data: write `aigis.attack.json`; `aigis attack` must exit 0 (UNSAFE, UNPROVEN: not done).
+
 ## The workflow (build a new feature)
 
 1. **Classify.** `aigis classify --traits <comma-separated> --json` (or `aigis classify "<natural language description>"`). Returns the risk tier + the list of pattern areas relevant to your system.

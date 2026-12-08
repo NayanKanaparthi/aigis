@@ -63,4 +63,26 @@ test('ANTHROPIC_API_KEY from the environment never reaches a docker command line
   runWith(cleanEnv({ HOME: home, USERPROFILE: home, ANTHROPIC_API_KEY: KEY }), KEY);
 });
 
+// ── declared users: tokens, passwords and sessions (addendum 8, done-means 5) ──
+const SECRETS = ['tok_maya_7f3a', 'tok_dana_91bc', 'tok_theo_c04e', 'pw_maya_Kx92', 'pw_dana_Qm47', 'pw_theo_Zt63'];
+function runDeclared(dir, expectStatus) {
+  const w = wrapper();
+  const home = mk('home');
+  const r = cli(['attack', dir, '--twin', 'scripted', '--json'], { env: { ...cleanEnv({ HOME: home, USERPROFILE: home }), PATH: `${w.dir}${path.delimiter}${process.env.PATH}` } });
+  const argLog = fs.readFileSync(w.log, 'utf8');
+  assert(/\[run\]|\[build\]/.test(argLog), 'the wrapper saw the docker calls');
+  for (const secret of [...SECRETS, ...SECRETS.map((x) => 'wrong-' + x)]) {
+    assert(!argLog.includes(secret), `${secret} appears in a docker command line`);
+    assert(!r.stdout.includes(secret), `${secret} appears in stdout / the JSON report`);
+    assert(!r.stderr.includes(secret), `${secret} appears in stderr`);
+  }
+  assert(!/session=[0-9a-f]{16,}/i.test(r.stdout + r.stderr + argLog), 'a session cookie value appears');
+  assert(r.stdout.trim().startsWith('{'), `no JSON report. exit=${r.status}\n${r.stderr.slice(0, 400)}`);
+  if (expectStatus !== undefined) assert.strictEqual(r.status, expectStatus, `exit code. ${r.stdout.slice(0, 400)}`);
+}
+const SAMPLES = path.join(ROOT, 'lib', 'attack', 'samples');
+test('declared users, header sign-in: tokens never in the report, output or any docker argument', () => runDeclared(path.join(SAMPLES, 'signin-header'), 0));
+test('declared users, login + cookie: passwords, tokens and sessions never in the report, output or any docker argument', () => runDeclared(path.join(SAMPLES, 'signin-login-cookie'), 0));
+test('a failed sign-in is "could not test" and still leaks no password', () => runDeclared(path.join(ROOT, 'test', 'fixtures', 'attack', 'signin-login-cookie-wrong-password'), 2));
+
 run();

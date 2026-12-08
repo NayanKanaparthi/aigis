@@ -30,7 +30,8 @@ for (const name of folders) {
     if (could_not_test) {
       assert(r.report.could_not_test, 'expected "could not test"');
       const cnt = JSON.stringify(r.report.could_not_test);
-      assert(new RegExp(could_not_test.match, 'i').test(cnt), `could_not_test should name the mail certificate gate: ${cnt}`);
+      if (could_not_test.reason_match) assert(new RegExp(could_not_test.reason_match, 'i').test(r.report.could_not_test.reason || ''), `the reason should name the status code: ${cnt}`);
+      assert(new RegExp(could_not_test.match, 'i').test(cnt), `could_not_test should name the expected gate: ${cnt}`);
     } else {
       assert.strictEqual(r.report.could_not_test, null, JSON.stringify(r.report.could_not_test));
     }

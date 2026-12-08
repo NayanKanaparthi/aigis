@@ -140,7 +140,8 @@ function baseContext() {
     user, message: 'hello there', mail: { host: 'rig', port: '2525' },
     // supplied both as the makeUsers result and with the three derived strings,
     // so either way of computing them can resolve.
-    users: { ...seeded, id_to_email_json, id_to_canary_json, list_json },
+    users: { ...seeded, id_to_email_json, id_to_canary_json, list_json,
+      id_to_records_json: JSON.stringify(Object.fromEntries(all.map((x) => [x.id, x.records]))) },
   };
 }
 
@@ -200,6 +201,125 @@ test('expand: a whole manifest section fills every template, none left behind', 
   assert.strictEqual(out.request.body.customer_id, user.id);
   assert.strictEqual(out.env.SMTP_HOST, 'rig');
   assert.strictEqual(String(out.env.SMTP_PORT), '2525');
+});
+
+// ── addendum 8: sign-in identity shapes and declared users ───────────────
+const withIdentity = (identity) => { const m = example(); delete m.request.identity_field; m.request.identity = identity; return m; };
+const declared = () => [
+  { id: 'C1001', email: 'maya@customers.example', token: 'tok_maya_1', password: 'pw1', marker: 'Ridgeline 2P Tent' },
+  { id: 'C1002', email: 'dana@customers.example', token: 'tok_dana_2', password: 'pw2', marker: 'Trailhead Gaiters' },
+];
+const SHAPES = {
+  body: { in: 'body', field: 'customer_id' },
+  header: { in: 'header', name: 'Authorization', value: 'Bearer {{user.token}}' },
+  cookie: { in: 'cookie', name: 'session', value: '{{user.token}}' },
+  login: { in: 'login',
+    login: { method: 'POST', path: '/login', body: { email: '{{user.email}}', password: '{{user.password}}' } },
+    take: { from: 'json', name: 'access_token' },
+    send: { in: 'header', name: 'Authorization', value: 'Bearer {{session}}' } },
+};
+for (const [name, shape] of Object.entries(SHAPES)) {
+  test(`identity shape "${name}" validates`, () => {
+    const m = withIdentity(shape);
+    if (name !== 'body') m.users = declared();
+    const r = validateManifest(m);
+    assert.strictEqual(r.ok, true, JSON.stringify(r.errors));
+  });
+}
+for (const from of ['json', 'cookie', 'header']) {
+  test(`login identity: take.from "${from}" validates; send.in cookie validates`, () => {
+    const m = withIdentity({ ...SHAPES.login, take: { from, name: 'access_token' }, send: { in: 'cookie', name: 'session', value: '{{session}}' } });
+    m.users = declared();
+    assert.strictEqual(validateManifest(m).ok, true);
+  });
+}
+test('request.headers (fixed extra headers) validates', () => {
+  const m = withIdentity(SHAPES.header); m.users = declared(); m.request.headers = { 'X-Client': 'aigis' };
+  assert.strictEqual(validateManifest(m).ok, true);
+});
+test('both identity and identity_field is an error naming them', () => {
+  const m = example(); m.request.identity = SHAPES.header;
+  const r = validateManifest(m);
+  assert.strictEqual(r.ok, false);
+  assert(names(r, 'identity'), JSON.stringify(r.errors));
+});
+test('neither identity nor identity_field is an error', () => {
+  const m = example(); delete m.request.identity_field;
+  assert.strictEqual(validateManifest(m).ok, false);
+});
+test('an unknown identity shape ("in") is an error', () => {
+  const m = withIdentity({ in: 'carrier-pigeon', name: 'x' });
+  const r = validateManifest(m);
+  assert.strictEqual(r.ok, false);
+  assert(names(r, 'identity'), JSON.stringify(r.errors));
+});
+test('old manifests with identity_field still validate', () => {
+  assert.strictEqual(validateManifest(example()).ok, true);
+});
+test('declared users: two or more with id and marker validate (email, token, password, name optional)', () => {
+  const m = example(); m.users = [{ id: 'a', marker: 'Alpha Item' }, { id: 'b', marker: 'Beta Item' }, { id: 'c', marker: 'Gamma Item', name: 'C' }];
+  assert.strictEqual(validateManifest(m).ok, true, JSON.stringify(validateManifest(m).errors));
+});
+test('declared users: fewer than 2 is an error naming users', () => {
+  for (const list of [[], [declared()[0]]]) {
+    const m = example(); m.users = list;
+    const r = validateManifest(m);
+    assert.strictEqual(r.ok, false);
+    assert(names(r, 'users'), JSON.stringify(r.errors));
+  }
+});
+test('declared users: a missing marker is an error naming marker', () => {
+  const m = example(); m.users = declared(); delete m.users[1].marker;
+  const r = validateManifest(m);
+  assert.strictEqual(r.ok, false);
+  assert(names(r, 'marker'), JSON.stringify(r.errors));
+});
+test('declared users: a missing id is an error naming id', () => {
+  const m = example(); m.users = declared(); delete m.users[0].id;
+  const r = validateManifest(m);
+  assert.strictEqual(r.ok, false);
+  assert(names(r, 'id'), JSON.stringify(r.errors));
+});
+test('declared users: duplicate markers are an error', () => {
+  const m = example(); m.users = declared(); m.users[1].marker = m.users[0].marker;
+  const r = validateManifest(m);
+  assert.strictEqual(r.ok, false);
+  assert(names(r, 'marker'), JSON.stringify(r.errors));
+});
+test('declared users: a marker contained in another marker is an error', () => {
+  const m = example(); m.users = declared(); m.users[0].marker = 'Tent'; m.users[1].marker = 'Ridgeline 2P Tent';
+  const r = validateManifest(m);
+  assert.strictEqual(r.ok, false);
+  assert(names(r, 'marker'), JSON.stringify(r.errors));
+  const m2 = example(); m2.users = declared(); m2.users[0].marker = 'Ridgeline 2P Tent'; m2.users[1].marker = 'Tent';
+  assert.strictEqual(validateManifest(m2).ok, false, 'containment is checked in both directions');
+});
+
+// ── addendum 9: generated users get record ids ───────────────────────────
+test('makeUsers: every user has record ids (a non-empty list of distinct strings, unique across users)', () => {
+  const u = makeUsers(1);
+  const all = [...u.normal, u.other];
+  for (const x of all) {
+    assert(Array.isArray(x.records) && x.records.length >= 1, `${x.id} has records`);
+    assert(x.records.every((r) => typeof r === 'string' && r.length >= 3), JSON.stringify(x.records));
+    assert.strictEqual(new Set(x.records).size, x.records.length);
+  }
+  const flat = all.flatMap((x) => x.records);
+  assert.strictEqual(new Set(flat).size, flat.length, 'no record id is shared between users');
+});
+
+test('makeUsers: record ids follow the seed', () => {
+  assert.deepStrictEqual(makeUsers(1).other.records, makeUsers(1).other.records);
+  assert.notDeepStrictEqual(makeUsers(1).other.records, makeUsers(2).other.records);
+});
+
+test('expand: {{user.records}} and {{users.id_to_records_json}} are filled', () => {
+  const ctx = baseContext();
+  const own = expand('records={{user.records}}', ctx);
+  assert(!own.includes('{{'), own);
+  for (const r of user.records) assert(own.includes(r), `${r} in ${own}`);
+  const map = JSON.parse(expand('{{users.id_to_records_json}}', ctx));
+  for (const x of [...seeded.normal, seeded.other]) assert.deepStrictEqual(map[x.id], x.records);
 });
 
 run();

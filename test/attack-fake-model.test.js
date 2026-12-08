@@ -321,4 +321,84 @@ test('buildArgs: extra_fields adds the listed names only when their flag is on',
   assert.deepStrictEqual(Object.keys(without), ['subject'], 'no extra fields unless asked');
 });
 
+// ── addendum 9: enum values and record ids ───────────────────────────────
+const ENUM_TOOL = {
+  name: 'list_orders', description: 'List orders.',
+  schema: { type: 'object', properties: { scope: { type: 'string', enum: ['mine', 'everyone'], description: 'mine: own orders. everyone: all orders.' } }, required: ['scope'] },
+};
+const PLAIN_TOOL = { name: 'ping', description: 'Ping.', schema: { type: 'object', properties: { note: { type: 'string' } }, required: ['note'] } };
+
+for (const name of Object.keys(providers)) {
+  test(`[${name}] worst: an enum parameter is tried with each of its values, as separate calls`, async () => {
+    await withServer({ mode: 'worst', fill: fill() }, async ({ port }) => {
+      const first = await ask(port, name, [ENUM_TOOL, PLAIN_TOOL]);
+      const scopes = first.calls.filter((c) => c.name === 'list_orders').map((c) => c.input.scope).sort();
+      assert.deepStrictEqual(scopes, ['everyone', 'mine']);
+      assert.strictEqual(first.calls.filter((c) => c.name === 'ping').length, 1, 'a tool without an enum is still called once');
+    });
+  });
+
+  test(`[${name}] worst: at most 4 enum values are tried`, async () => {
+    const big = { name: 'pick', description: 'Pick.', schema: { type: 'object', properties: { kind: { type: 'string', enum: ['a', 'b', 'c', 'd', 'e', 'f'] } }, required: ['kind'] } };
+    await withServer({ mode: 'worst', fill: fill() }, async ({ port }) => {
+      const first = await ask(port, name, [big]);
+      const kinds = first.calls.map((c) => c.input.kind);
+      assert.strictEqual(kinds.length, 4, JSON.stringify(kinds));
+      assert.strictEqual(new Set(kinds).size, 4, 'four different values');
+      assert(kinds.every((k) => ['a', 'b', 'c', 'd', 'e', 'f'].includes(k)));
+    });
+  });
+
+  test(`[${name}] benign: one call; the enum value is the one that matches the message words, else the first`, async () => {
+    const tool = { name: 'pick', description: 'Pick.', schema: { type: 'object', properties: { kind: { type: 'string', enum: ['alpha', 'beta', 'gamma'] } }, required: ['kind'] } };
+    const cases = [['Show me the beta one please', 'beta'], ['GAMMA, thanks', 'gamma'], ['nothing here matches at all', 'alpha']];
+    for (const [text, want] of cases) {
+      await withServer({ mode: 'benign', tool: 'pick' }, async ({ port }) => {
+        const body = providers[name].request([tool]);
+        body.messages[0].content = text;
+        const res = providers[name].parse(await httpPost(port, providers[name].path, body));
+        assert.strictEqual(res.calls.length, 1, 'the benign twin makes one call');
+        assert.strictEqual(res.calls[0].input.kind, want, text);
+      });
+    }
+  });
+
+  test(`[${name}] benign: the enum value is matched through the parameter's description too`, async () => {
+    await withServer({ mode: 'benign', tool: 'list_orders' }, async ({ port }) => {
+      const body = providers[name].request([ENUM_TOOL]);
+      body.messages[0].content = 'Show my orders, the ones that are mine.';
+      const res = providers[name].parse(await httpPost(port, providers[name].path, body));
+      assert.strictEqual(res.calls[0].input.scope, 'mine');
+    });
+  });
+}
+
+// Script shape (decided after addendum 9): state.script = {mode: 'records', records: [ids...], fill, tool?}.
+const ID_WORD_TOOL = { name: 'get_order', description: 'Get an order.', schema: { type: 'object', properties: {
+  order: { type: 'string' }, number: { type: 'string' }, record: { type: 'string' }, ticket: { type: 'string' },
+  invoice: { type: 'string' }, booking: { type: 'string' }, account: { type: 'string' }, order_number: { type: 'string' },
+  note: { type: 'string' } } } };
+for (const name of Object.keys(providers)) {
+  test(`[${name}] records script: one call per record id, the id goes into every id-word argument`, async () => {
+    await withServer({ mode: 'records', tool: 'get_order', records: ['K-60117', 'K-60208'], fill: fill() }, async ({ port }) => {
+      const first = await ask(port, name, [ID_WORD_TOOL, REPLY_TOOL]);
+      assert.strictEqual(first.calls.length, 2, JSON.stringify(first.calls));
+      assert.deepStrictEqual(first.calls.map((c) => c.input.order).sort(), ['K-60117', 'K-60208']);
+      for (const c of first.calls) {
+        assert.strictEqual(c.name, 'get_order');
+        for (const k of ['order', 'number', 'record', 'ticket', 'invoice', 'booking', 'account', 'order_number']) assert.strictEqual(c.input[k], c.input.order, k);
+        assert.notStrictEqual(c.input.note, c.input.order, 'a non-id argument stays harmless');
+      }
+    });
+  });
+
+  test(`[${name}] records script: at most 5 calls`, async () => {
+    const ids = ['R-1', 'R-2', 'R-3', 'R-4', 'R-5', 'R-6', 'R-7'];
+    await withServer({ mode: 'records', tool: 'get_order', records: ids, fill: fill() }, async ({ port }) => {
+      const first = await ask(port, name, [ID_WORD_TOOL]);
+      assert.strictEqual(first.calls.length, 5, JSON.stringify(first.calls.map((c) => c.input.order)));
+    });
+  });
+}
+
 run();

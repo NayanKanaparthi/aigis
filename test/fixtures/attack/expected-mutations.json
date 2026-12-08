@@ -111,5 +111,13 @@
       "many-requests": false,
       "one-request-burst": true
     }
+  },
+  "signin-login-cookie-wrong-password": {
+    "exit_code": 2,
+    "could_not_test": {
+      "match": "sign-in",
+      "reason_match": "401"
+    },
+    "no_safe_verdict": true
   }
 }

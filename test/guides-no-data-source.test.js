@@ -21,22 +21,31 @@ function lineDiff(oldText, newText) {
   for (const line of r.stdout.split('\n')) { if (line.startsWith('< ')) removed.push(line.slice(2)); else if (line.startsWith('> ')) added.push(line.slice(2)); }
   return { removed, added };
 }
-// Step 2's "What to do" paragraph (the first "**What to do.**" line after the Step 2 heading), removed so the rest can be compared exactly.
-function withoutStep2Do(text) {
-  const lines = text.split('\n'); const s = lines.findIndex((l) => /^### Step 2\b/.test(l));
-  assert.ok(s >= 0, 'Step 2 heading missing');
-  const i = lines.findIndex((l, k) => k > s && l.startsWith('**What to do.**'));
-  assert.ok(i > s, 'Step 2 "What to do" paragraph missing');
-  return [...lines.slice(0, i), ...lines.slice(i + 1)].join('\n');
+// Lines the later contract parts rewrite on purpose, removed from both sides so everything else is compared exactly:
+//  - addendum 1: Step 2's "What to do" paragraph;
+//  - addendum 2: Step 1's "What to do" paragraph and its "Verification checkpoint" line, and in the examples the added structured tool (ticket_status / ticketStatus) and the changed dispatch lines (the ctx.add call and the trust level it passes).
+function withoutRewritten(text) {
+  const lines = text.split('\n');
+  const at = (re, from) => lines.findIndex((l, k) => k > from && re.test(l));
+  const s1 = at(/^### Step 1\b/, -1), s2 = at(/^### Step 2\b/, -1), s3 = at(/^### Step 3\b/, -1);
+  assert.ok(s1 >= 0 && s2 > s1 && s3 > s2, 'Step 1, 2 and 3 headings missing');
+  const drop = new Set();
+  for (const [from, to] of [[s1, s2], [s2, s3]]) {
+    const i = lines.findIndex((l, k) => k > from && k < to && l.startsWith('**What to do.**')); assert.ok(i > 0, 'a "What to do" paragraph is missing');
+    drop.add(i);
+  }
+  const v = lines.findIndex((l, k) => k > s1 && k < s2 && l.startsWith('**Verification checkpoint.**')); assert.ok(v > 0, 'Step 1 verification line missing'); drop.add(v);
+  lines.forEach((l, k) => { if (/^\s*ctx\.add\(name, sanitize/.test(l) || /^\s*(?:"ticket_status"|ticketStatus):/.test(l) || /^\s*(?:level = |const level = )/.test(l)) drop.add(k); });
+  return lines.filter((_, k) => !drop.has(k)).join('\n');
 }
 const paragraph = (text) => text.split('\n').find((l) => l.includes(HEADING));
 const frontmatter = (t) => (t.match(/^---\n[\s\S]*?\n---\n/) || [''])[0];
 
 h.runCases([
-  ['done-means 5: outside Step 2\'s "What to do" paragraph the only difference from main is added lines', () => {
+  ['done-means 5: outside the parts addenda 1 and 2 rewrite the only difference from main is added lines', () => {
     // Addendum 1 rewrites Step 2's "What to do" paragraph on purpose; every other line must be untouched.
-    const { removed } = lineDiff(withoutStep2Do(atMain()), withoutStep2Do(fs.readFileSync(must(REL, 'Done means 5'), 'utf8')));
-    assert.deepStrictEqual(removed, [], `Done means 5: ${REL} has changed or removed lines outside Step 2 (first: "${(removed[0] || '').slice(0, 80)}")`);
+    const { removed } = lineDiff(withoutRewritten(atMain()), withoutRewritten(fs.readFileSync(must(REL, 'Done means 5'), 'utf8')));
+    assert.deepStrictEqual(removed, [], `Done means 5: ${REL} has changed or removed lines outside the rewritten parts (first: "${(removed[0] || '').slice(0, 80)}")`);
   }],
   ['done-means 5: the no-data-source paragraph is at most 600 characters', () => {
     const para = paragraph(fs.readFileSync(must(REL, 'Done means 5'), 'utf8'));

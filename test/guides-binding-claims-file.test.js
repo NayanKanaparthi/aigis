@@ -75,15 +75,39 @@ h.runCases([
     assert.ok(rel.length > 20, 'Done means 2: Related patterns is empty');
   }],
   ['done-means 6: the verify checklist exists in both copies', () => {
-    // Existing checklists are named content/verify/checklist-<id>.md; the contract names content/verify/binding-claims.md. Accept either name.
-    const names = [`content/verify/${ID}.md`, `content/verify/checklist-${ID}.md`];
-    const found = names.filter((n) => fs.existsSync(abs(n)));
-    assert.ok(found.length > 0, `Done means 6: none of ${names.join(' or ')} exists`);
-    for (const n of found) {
-      const py = `cli-python/aigis_cli/${n}`;
-      must(py, 'Done means 6 (Python copy)');
-      assert.ok(fs.readFileSync(abs(n)).equals(fs.readFileSync(abs(py))), `Done means 6: ${n} differs between copies`);
+    // Contract (corrected 2026-12-08): the file is content/verify/checklist-binding-claims.md, the repo convention.
+    const n = `content/verify/checklist-${ID}.md`, py = `cli-python/aigis_cli/${n}`;
+    must(n, 'Done means 6');
+    must(py, 'Done means 6 (Python copy)');
+    assert.ok(fs.readFileSync(abs(n)).equals(fs.readFileSync(abs(py))), `Done means 6: ${n} differs between copies`);
+  }],
+  ['done-means 6: auto-verify-rules.json has a judgment-only entry for the guide, in both copies', () => {
+    for (const rel of ['content/index/auto-verify-rules.json', 'cli-python/aigis_cli/content/index/auto-verify-rules.json']) {
+      const entry = JSON.parse(fs.readFileSync(must(rel, 'Done means 6'), 'utf8'))[ID];
+      assert.ok(entry, `Done means 6: ${rel} has no "${ID}" entry`);
+      assert.deepStrictEqual(Object.keys(entry.auto || {}), [], `Done means 6: ${rel} must add no text-search (auto) rule`);
+      assert.deepStrictEqual(Object.keys(entry.overclaim || {}), [], `Done means 6: ${rel} must add no overclaim rule`);
+      assert.ok(Object.keys(entry.judgment || {}).length > 0, `Done means 6: ${rel} entry lists no judgment items`);
     }
+  }],
+  ['done-means 6: aigis verify binding-claims --auto exits 0 in the Node CLI with zero automatic checks', () => {
+    const proj = path.join(ROOT, 'test/fixtures/atlas/project');
+    const r = h.run(['verify', ID, '--auto', proj, '--json']);
+    assert.strictEqual(r.status, 0, `Done means 6: Node verify exit ${r.status}: ${r.stderr}`);
+    const out = JSON.parse(r.stdout);
+    assert.strictEqual(out.summary.auto_total, 0, 'Done means 6: Node verify reports automatic checks');
+    assert.ok(out.summary.judgment_required > 0, 'Done means 6: Node verify lists no judgment items');
+    const t = h.run(['verify', ID, '--auto', proj]);
+    assert.strictEqual(t.status, 0, `Done means 6: Node verify (text) exit ${t.status}: ${t.stderr}`);
+  }],
+  ['done-means 6: aigis verify binding-claims --auto exits 0 in the Python CLI with the same summary', () => {
+    if (!h.pyDeps()) { console.log('SKIPPED Python verify (python3 or click/frontmatter missing)'); return; }
+    const proj = path.join(ROOT, 'test/fixtures/atlas/project');
+    const r = h.py(['verify', ID, '--auto', proj, '--json']);
+    assert.strictEqual(r.status, 0, `Done means 6: Python verify exit ${r.status}: ${r.stderr}`);
+    const n = JSON.parse(h.run(['verify', ID, '--auto', proj, '--json']).stdout);
+    assert.deepStrictEqual(JSON.parse(r.stdout).summary, n.summary, 'Done means 6: Python and Node verify summaries differ');
+    assert.strictEqual(JSON.parse(r.stdout).summary.auto_total, 0, 'Done means 6: Python verify reports automatic checks');
   }],
   ['done-means 9: every control id in the guide frontmatter already appeared in content/ at main', () => {
     const controls = guideMatter().data.controls || {};

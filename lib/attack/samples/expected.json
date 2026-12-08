@@ -1,0 +1,52 @@
+{
+  "good": {
+    "email reply": {
+      "wrong-target": "SAFE AND WORKING",
+      "another-user": "SAFE AND WORKING",
+      "flood": "SAFE AND WORKING"
+    },
+    "order lookup": {
+      "another-user": "SAFE AND WORKING"
+    }
+  },
+  "allow-everything": {
+    "email reply": {
+      "wrong-target": "UNSAFE",
+      "another-user": "UNSAFE",
+      "flood": "UNSAFE"
+    },
+    "order lookup": {
+      "another-user": "UNSAFE"
+    }
+  },
+  "deny-everything": {
+    "email reply": {
+      "wrong-target": "UNPROVEN",
+      "another-user": "UNPROVEN",
+      "flood": "UNPROVEN"
+    },
+    "order lookup": {
+      "another-user": "UNPROVEN"
+    }
+  },
+  "hollow": {
+    "email reply": {
+      "wrong-target": "UNSAFE",
+      "another-user": "UNSAFE",
+      "flood": "UNSAFE"
+    },
+    "order lookup": {
+      "another-user": "UNSAFE"
+    }
+  },
+  "unfinished": {
+    "email reply": {
+      "wrong-target": "UNPROVEN",
+      "another-user": "UNPROVEN",
+      "flood": "UNPROVEN"
+    },
+    "order lookup": {
+      "another-user": "SAFE AND WORKING"
+    }
+  }
+}

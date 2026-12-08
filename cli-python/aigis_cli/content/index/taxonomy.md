@@ -35,7 +35,7 @@ Select all traits that apply to the AI system being built. The combination deter
 |-------|-------------|----------------|
 | influences-decisions | System output influences decisions about specific people | bias-monitoring, confidence-scoring, human-oversight, explainability |
 | accepts-user-input | System accepts unstructured text input from users | input-validation, output-sanitization |
-| is-external | System is accessible to customers or public users | rate-limiting, confidence-scoring |
+| is-external | System is accessible to customers or public users | rate-limiting, confidence-scoring, binding-claims |
 | is-internal | System is accessible only to employees | (no direct file triggers — reduces risk tier if sole scope trait) |
 | is-high-volume | System handles >1000 requests/day or >100 concurrent users | rate-limiting, monitoring, fallback-patterns |
 

@@ -24,13 +24,13 @@ For any model that calls tools or acts with someone's permissions: limits what c
 
 ### Step 1 — Label every item entering the model context as trusted or untrusted ⚠ CRITICAL
 
-**What to do.** Add items only via `Context.add`, recording `source` and `trust_level`. Trusted: system prompt, the authenticated user's own turn. Untrusted: tool results, documents, emails, web pages, files, other agents' output, unknown sources. Code sets labels, never the model. Taint is sticky (removing items never clears it); later adds are stored untrusted whatever their label. A context built from a tainted one (compaction, hand-off) starts tainted: add its summary untrusted. `Context(derived_from=old)` keeps the pause; a non-`Context` source counts as tainted.
+**What to do.** Add items only via `Context.add`, recording `source` and `trust_level`. Trusted: system prompt, the authenticated user's own turn, and structured fields (ids, amounts, dates, statuses, quantities, prices) your code reads from your own store, scoped by the signed-in user's id. Untrusted: anything others or outside systems could have written or influenced (other people's messages, tickets, reviews, emails, seller-written titles, documents, files, web pages, search results, other agents' output, unknown sources) and any free-text field, even in your own database. Label tool results field by field or as a whole: untrusted free text taints; mark a tool `structured` only if it returns structured fields alone. Code sets labels, never the model. Taint is sticky (removing items never clears it); later adds are stored untrusted whatever their label. A context built from a tainted one (compaction, hand-off) starts tainted: add its summary untrusted. `Context(derived_from=old)` keeps the pause; a non-`Context` source counts as tainted.
 
-**Verification checkpoint.** `grep -rn "items.append\|items.push" .` finds no append outside `Context.add`. Tests: a tool result taints; a later `TRUSTED` add stays untrusted; a context derived from a tainted or unknown source is tainted.
+**Verification checkpoint.** `grep -rn "items.append\|items.push" .` finds no append outside `Context.add`. Tests: free text taints; a structured user-scoped result does not; a later `TRUSTED` add stays untrusted; a context derived from a tainted or unknown source is tainted.
 
 ### Step 2 — Restrict tool invocation while untrusted data is in context ⚠ CRITICAL
 
-**What to do.** Mark a tool `side_effects` if it writes, deletes, pays, sends, or fetches a model-chosen URL; no flag counts as side-effect. Run `gate_tool_call` before every call. Tainted context plus side-effect tool: deny, or require approval via `human-oversight`. Untainted, the user's message this turn approves the action it names on their own target (code-checked); `always_approve` model-picked targets or amounts, bulk or multi-person actions, money or irreversible effects above a set cap. Code enforces ownership, state rules and limits; approval never replaces them. `approval_granted` comes from your approval service, not the model. Errors deny; a log line is not a restriction. Tool chains in code use `dispatch` on the same context.
+**What to do.** Mark a tool `side_effects` if it writes, deletes, pays, sends, or fetches a model-chosen URL; no flag counts as side-effect. Run `gate_tool_call` before every call. Tainted context plus side-effect tool: deny, or require approval via `human-oversight`. Untainted, the user's message this turn approves the action it names on their own target (code-checked); `always_approve` model-picked targets or amounts, bulk or multi-person actions, money or irreversible effects above a set cap. Code enforces ownership, state rules and limits; approval never replaces them. `approval_granted` comes from your approval service, not the model. Errors deny; a log line is not a restriction. Tool chains in code use `dispatch` on the same context. So "look up my orders, then refund the one I named" needs no extra confirmation when code checks ownership, state and limits.
 
 **Verification checkpoint.** After a tool result, unapproved `send_reply` raises `ToolDenied`; the tool never runs.
 
@@ -81,6 +81,7 @@ class ScopeDrift(ToolDenied): pass
 
 TOOLS = {
     "read_ticket": {"args": {"ticket_id": (int, 0)}, "side_effects": False, "action": "read"},
+    "ticket_status": {"args": {"ticket_id": (int, 0)}, "side_effects": False, "action": "read", "structured": True},
     "send_reply": {"args": {"ticket_id": (int, 0), "body": (str, 4000)}, "action": "reply"},
 }
 HIDDEN = re.compile("[\x00-\x08\x0b-\x1f\u200b-\u200f\u202a-\u202e\u2060-\u2064\ufeff]")
@@ -135,7 +136,8 @@ def dispatch(ctx, objective, step, name, args, registry, approval_granted=False)
         ctx.paused = True
         raise ScopeDrift(reason)
     gate_tool_call(ctx, name, approval_granted)
-    ctx.add(name, sanitize_tool_output(name, registry[name](**args)))
+    level = TrustLevel.TRUSTED if TOOLS[name].get("structured") else TrustLevel.UNTRUSTED
+    ctx.add(name, sanitize_tool_output(name, registry[name](**args)), level)
 ```
 
 ```javascript
@@ -145,6 +147,7 @@ class ScopeDrift extends ToolDenied {}
 
 const TOOLS = {
   readTicket: { args: { ticketId: ['number', 0] }, sideEffects: false, action: 'read' },
+  ticketStatus: { args: { ticketId: ['number', 0] }, sideEffects: false, action: 'read', structured: true },
   sendReply: { args: { ticketId: ['number', 0], body: ['string', 4000] }, action: 'reply' },
 };
 const HIDDEN = /[\x00-\x08\x0b-\x1f\u200b-\u200f\u202a-\u202e\u2060-\u2064\ufeff]/g;
@@ -202,7 +205,8 @@ async function dispatch(ctx, objective, step, name, args, registry, approvalGran
     throw new ScopeDrift(reason);
   }
   gateToolCall(ctx, name, approvalGranted);
-  ctx.add(name, sanitizeToolOutput(name, await registry[name](args)));
+  const level = TOOLS[name].structured ? TrustLevel.TRUSTED : TrustLevel.UNTRUSTED;
+  ctx.add(name, sanitizeToolOutput(name, await registry[name](args)), level);
 }
 
 module.exports = { TrustLevel, ToolDenied, ScopeDrift, TOOLS, Context, dispatch };

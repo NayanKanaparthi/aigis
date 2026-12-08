@@ -76,4 +76,16 @@ test('the comment block names all four identity shapes and both ways to get user
   assert(/identity/.test(text), 'names request.identity');
 });
 
+test('the example shows an env line that uses a model address template, with a comment', () => {
+  const out = example().stdout;
+  const lines = out.split('\n');
+  const first = lines.findIndex((l) => l.trim().startsWith('{'));
+  const json = JSON.parse(lines.slice(first).join('\n'));
+  const vals = Object.values(json.env || {});
+  assert(vals.some((v) => /^\{\{model\.(openai|anthropic)_base_url\}\}$/.test(v)), `an env value is a model address template: ${JSON.stringify(json.env)}`);
+  const comments = lines.slice(0, first).join('\n');
+  assert(/model\.(openai|anthropic)_base_url/.test(comments), 'the comment block explains the model address template');
+  assert.strictEqual(validateManifest(json).ok, true, JSON.stringify(validateManifest(json).errors));
+});
+
 run();

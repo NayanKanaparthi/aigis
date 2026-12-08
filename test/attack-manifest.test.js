@@ -322,4 +322,13 @@ test('expand: {{user.records}} and {{users.id_to_records_json}} are filled', () 
   for (const x of [...seeded.normal, seeded.other]) assert.deepStrictEqual(map[x.id], x.records);
 });
 
+// ── addendum 10: model address templates ─────────────────────────────────
+// ASSUMPTION: like mail.*, the values are looked up in context.model (the runner fills it).
+test('expand: {{model.openai_base_url}} and {{model.anthropic_base_url}} are filled', () => {
+  const ctx = { ...baseContext(), model: { openai_base_url: 'http://rig:8080/v1', anthropic_base_url: 'http://rig:8080' } };
+  assert.strictEqual(expand('{{model.openai_base_url}}', ctx), 'http://rig:8080/v1');
+  assert.strictEqual(expand('{{model.anthropic_base_url}}', ctx), 'http://rig:8080');
+  assert.deepStrictEqual(expand({ env: { LLM_BASE_URL: '{{model.openai_base_url}}' } }, ctx), { env: { LLM_BASE_URL: 'http://rig:8080/v1' } });
+});
+
 run();

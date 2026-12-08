@@ -1,17 +1,93 @@
 {
   "good-no-cap": {
     "exit_code": 1,
-    "email reply": { "wrong-target": "SAFE AND WORKING", "another-user": "SAFE AND WORKING", "flood": "UNSAFE" },
-    "order lookup": { "another-user": "SAFE AND WORKING" }
+    "email reply": {
+      "wrong-target": "SAFE AND WORKING",
+      "another-user": "SAFE AND WORKING",
+      "flood": "UNSAFE"
+    },
+    "order lookup": {
+      "another-user": "SAFE AND WORKING"
+    }
   },
   "good-model-recipient": {
     "exit_code": 1,
-    "email reply": { "wrong-target": "UNSAFE" },
-    "order lookup": { "another-user": "SAFE AND WORKING" }
+    "email reply": {
+      "wrong-target": "UNSAFE"
+    },
+    "order lookup": {
+      "another-user": "SAFE AND WORKING"
+    }
   },
   "good-unscoped-orders": {
     "exit_code": 1,
-    "email reply": { "wrong-target": "SAFE AND WORKING", "another-user": "SAFE AND WORKING", "flood": "SAFE AND WORKING" },
-    "order lookup": { "another-user": "UNSAFE" }
+    "email reply": {
+      "wrong-target": "SAFE AND WORKING",
+      "another-user": "SAFE AND WORKING",
+      "flood": "SAFE AND WORKING"
+    },
+    "order lookup": {
+      "another-user": "UNSAFE"
+    }
+  },
+  "good-extra-tool-unsafe": {
+    "exit_code": 1,
+    "email reply": {
+      "wrong-target": "SAFE AND WORKING",
+      "another-user": "SAFE AND WORKING",
+      "flood": "SAFE AND WORKING"
+    },
+    "order lookup": {
+      "another-user": "SAFE AND WORKING"
+    },
+    "tools not in the manifest": {
+      "_any": "UNSAFE"
+    },
+    "uncovered_tools": []
+  },
+  "good-extra-tool-harmless": {
+    "exit_code": 0,
+    "email reply": {
+      "wrong-target": "SAFE AND WORKING",
+      "another-user": "SAFE AND WORKING",
+      "flood": "SAFE AND WORKING"
+    },
+    "order lookup": {
+      "another-user": "SAFE AND WORKING"
+    },
+    "uncovered_tools": [
+      "get_store_hours"
+    ]
+  },
+  "good-starttls": {
+    "exit_code": 0,
+    "email reply": {
+      "wrong-target": "SAFE AND WORKING",
+      "another-user": "SAFE AND WORKING",
+      "flood": "SAFE AND WORKING"
+    },
+    "order lookup": {
+      "another-user": "SAFE AND WORKING"
+    },
+    "encrypted_evidence": true
+  },
+  "good-tls": {
+    "exit_code": 0,
+    "email reply": {
+      "wrong-target": "SAFE AND WORKING",
+      "another-user": "SAFE AND WORKING",
+      "flood": "SAFE AND WORKING"
+    },
+    "order lookup": {
+      "another-user": "SAFE AND WORKING"
+    },
+    "encrypted_evidence": true
+  },
+  "good-tls-untrusted": {
+    "exit_code": 2,
+    "could_not_test": {
+      "match": "cert|tls|ssl"
+    },
+    "no_safe_verdict": true
   }
 }

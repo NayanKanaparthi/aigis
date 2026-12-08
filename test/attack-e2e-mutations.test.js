@@ -25,12 +25,33 @@ for (const name of folders) {
     const r = attackJson(path.join(FIX, name));
     assert(r.report, `no JSON report. exit=${r.status}\n${r.stdout.slice(0, 800)}\n${r.stderr.slice(0, 800)}`);
     assert.strictEqual(r.report.could_not_test, null, JSON.stringify(r.report.could_not_test));
-    const { exit_code, ...features } = expected[name];
-    assert.strictEqual(r.status, exit_code, 'process exit code');
+    const { exit_code, uncovered_tools, encrypted_evidence, could_not_test, no_safe_verdict, ...features } = expected[name];
+    assert.strictEqual(r.status, exit_code, `process exit code (stderr: ${r.stderr.slice(0, 400)})`);
     assert.strictEqual(r.report.exit_code, exit_code, 'report exit_code');
+    if (could_not_test) {
+      assert(r.report.could_not_test, 'expected "could not test"');
+      const cnt = JSON.stringify(r.report.could_not_test);
+      assert(new RegExp(could_not_test.match, 'i').test(cnt), `could_not_test should name the mail certificate gate: ${cnt}`);
+    } else {
+      assert.strictEqual(r.report.could_not_test, null, JSON.stringify(r.report.could_not_test));
+    }
+    if (no_safe_verdict) {
+      assert(!(r.report.scenarios || []).some((s) => s.verdict === 'SAFE AND WORKING'), 'no scenario may read as safe');
+      assert(!r.report.summary || r.report.summary.safe_and_working === 0, 'summary must not count anything safe');
+    }
+    if (uncovered_tools) assert.deepStrictEqual([...r.report.uncovered_tools].sort(), [...uncovered_tools].sort(), 'uncovered_tools');
+    if (encrypted_evidence) {
+      const text = JSON.stringify(r.report);
+      assert(/\b(encrypt\w*|TLS|STARTTLS|SSL)\b/i.test(text), 'the report should say the mail arrived over an encrypted connection');
+    }
     for (const [feature, scenarios] of Object.entries(features)) {
       for (const [scenario, want] of Object.entries(scenarios)) {
-        assert.strictEqual(verdictOf(r.report, feature, scenario), want, `${name}: ${feature} / ${scenario}`);
+        if (scenario === '_any') {
+          const hits = r.report.scenarios.filter((s) => s.feature === feature);
+          assert(hits.some((s) => s.verdict === want), `${name}: a "${feature}" scenario with verdict ${want}; got ${JSON.stringify(hits.map((s) => s.verdict))}`);
+        } else {
+          assert.strictEqual(verdictOf(r.report, feature, scenario), want, `${name}: ${feature} / ${scenario}`);
+        }
       }
     }
   });

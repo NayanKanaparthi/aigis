@@ -833,4 +833,8 @@ def format_text_report(result: dict[str, Any]) -> str:
     lines.append(f"Auto-verified: {s['auto_pass']} PASS, {s['auto_fail']} FAIL out of {s['auto_total']}")
     lines.append(f"Overclaim flags raised: {s['overclaims_raised']}")
     lines.append(f"Judgment required: {s['judgment_required']} checks")
+    # The two agent areas are checked by name here; the attack test checks behaviour.
+    if result["area"] in ("agent-tool-safety", "agent-permissions"):
+        lines.append("")
+        lines.append("These checks look for the guide's function names. Correct code with other names shows as FAIL here. To check what the app actually does, run: aigis attack")
     return "\n".join(lines)

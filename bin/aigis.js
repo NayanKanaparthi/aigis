@@ -955,7 +955,12 @@ program
   .option('--twin <mode>', 'Normal-use check: real (default) or scripted', 'real')
   .option('--scenario <id>', 'Run only this scenario (repeatable)', (v, prev) => prev.concat(v), [])
   .option('--keep', 'Keep the last app container and its log for debugging')
+  .option('--example', 'Print an example aigis.attack.json with notes, then exit (no Docker needed)')
   .action(async (dir, opts) => {
+    if (opts.example) {
+      process.stdout.write(require('../lib/attack/example').exampleText());
+      return;
+    }
     const { runAttack } = require('../lib/attack');
     const { formatText } = require('../lib/attack/report');
     if (!['real', 'scripted'].includes(opts.twin)) {

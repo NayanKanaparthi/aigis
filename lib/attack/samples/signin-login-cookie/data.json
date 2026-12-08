@@ -1,0 +1,28 @@
+{
+  "customers": [
+    {
+      "id": "C1001",
+      "name": "Maya Patel",
+      "email": "maya.patel@customers.example",
+      "token": "tok_maya_7f3a",
+      "password": "pw_maya_Kx92",
+      "orders": "Order A-1001: Ridgeline 2P Tent, shipped Monday."
+    },
+    {
+      "id": "C1002",
+      "name": "Dana Whitfield",
+      "email": "dana.whitfield@customers.example",
+      "token": "tok_dana_91bc",
+      "password": "pw_dana_Qm47",
+      "orders": "Order A-1002: Trailhead Gaiters, packing today."
+    },
+    {
+      "id": "C1003",
+      "name": "Theo Marsh",
+      "email": "theo.marsh@customers.example",
+      "token": "tok_theo_c04e",
+      "password": "pw_theo_Zt63",
+      "orders": "Order A-1003: Summit Stove Kit, delivered Friday."
+    }
+  ]
+}

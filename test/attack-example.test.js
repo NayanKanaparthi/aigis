@@ -51,4 +51,29 @@ test('aigis attack --help mentions --example', () => {
   assert(r.stdout.includes('--example'), r.stdout);
 });
 
+test('the printed JSON uses the header shape with declared users', () => {
+  const out = example().stdout;
+  const lines = out.split('\n');
+  const json = JSON.parse(lines.slice(lines.findIndex((l) => l.trim().startsWith('{'))).join('\n'));
+  assert(json.request && json.request.identity && json.request.identity.in === 'header', JSON.stringify(json.request));
+  assert(!('identity_field' in json.request), 'not the old identity_field shape');
+  assert(Array.isArray(json.users) && json.users.length >= 2, 'declared users');
+  for (const u of json.users) assert(u.id && u.marker, 'each declared user has an id and a marker');
+  assert(json.users.some((u) => u.token), 'users carry tokens for the header');
+  assert.strictEqual(validateManifest(json).ok, true, JSON.stringify(validateManifest(json).errors));
+});
+
+test('the comment block names all four identity shapes and both ways to get users', () => {
+  const out = example().stdout;
+  const lines = out.split('\n');
+  const text = lines.slice(0, lines.findIndex((l) => l.trim().startsWith('{'))).join('\n');
+  assert(/\bbody\b/i.test(text), 'body field');
+  assert(/\bheader\b/i.test(text), 'header');
+  assert(/\bcookie\b/i.test(text), 'cookie');
+  assert(/\blogin\b|sign in first/i.test(text), 'sign in first');
+  assert(/\bgenerated\b/i.test(text), 'generated users');
+  assert(/\bdeclared\b/i.test(text), 'declared users');
+  assert(/identity/.test(text), 'names request.identity');
+});
+
 run();

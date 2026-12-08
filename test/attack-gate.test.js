@@ -47,7 +47,8 @@ test('14: aigis init claude-code writes a skill that makes the attack test a gat
   // The gate block: the numbered step that mentions `aigis attack` is short.
   const block = text.split('\n').filter((l) => /^\s*\d+\.\s/.test(l) && /aigis attack/.test(l));
   assert(block.length >= 1, 'a numbered step mentions `aigis attack`');
-  for (const l of block) assert(l.trim().length <= 300, `gate block is ${l.trim().length} characters, cap is 300: ${l.trim()}`);
+  for (const l of block) assert(l.trim().length <= 320, `gate block is ${l.trim().length} characters, cap is 320: ${l.trim()}`);
+  for (const l of block) assert(/aigis attack --example/.test(l), `the gate block names \`aigis attack --example\`: ${l.trim()}`);
   const core = fs.readFileSync(path.join(ROOT, 'content', 'skills', 'core.md'), 'utf8');
   assert(core.length <= 5950, `content/skills/core.md is ${core.length} characters, cap is 5950`);
   // The block sits among the workflow steps, ahead of the commands list.

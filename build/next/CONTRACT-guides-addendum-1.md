@@ -12,7 +12,7 @@ The rule was too broad. The risk the approval step guards against is an action t
 4. A confirmation step is still allowed when the product owner asks for one. The guide must not make it the default.
 
 ## Where
-- `content/skills/areas/agent-tool-safety.md`, Step 2: state points 1 to 3 in at most two sentences. The file stays at or under 12,600 characters (today about 12,541); make room by tightening other wording in Step 2 itself, not elsewhere. If that is impossible, stop and report the numbers.
+- `content/skills/areas/agent-tool-safety.md`, Step 2: state points 1 to 3 in at most two sentences, and keep every existing rule in Step 2 (including "Errors deny; a log line is not a restriction", the `dispatch` rule, and where `approval_granted` comes from). The file's size cap rises from 12,600 to 12,800 characters (decided 2026-12-08 after the builder showed the rule cannot fit under 12,600 without dropping security rules; the test writer makes that edit).
 - `content/skills/areas/human-oversight.md`, Pattern 1: next to the `approval_required` example, say plainly when a separate approval is needed (point 2) and when the user's own request is the approval (point 1). Keep the example code working; you may add a field or a comment that expresses point 1. Check whether any test caps this file's size before you edit; stay within it.
 - Python content copies identical; the sync check green. No other guide changes.
 

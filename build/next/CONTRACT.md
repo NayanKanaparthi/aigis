@@ -53,6 +53,8 @@ File `content/skills/areas/binding-claims.md`, title **"Binding promises and fac
 
 **Verify checklist:** add `content/verify/checklist-binding-claims.md` in the style of the other checklists (corrected 2026-12-08: the first version of this line gave the wrong file name; the repo's convention and its lookup code use `checklist-<id>.md`). All items are judgment items. So that the command the build brief prints, `aigis verify binding-claims --auto .`, works and does not end in an error, add an entry for `binding-claims` to `content/index/auto-verify-rules.json` that has **only** judgment items, the same shape `rag-security` has. No text-search rule is added.
 
+**No claim without a check (added 2026-12-08 after the builder reported it).** With zero automatic checks, `aigis verify <area> --auto` today still prints "Controls satisfied (all auto checks PASS)". That is a false claim, and this change would add a second guide that shows it. Fix the cause in the text report of both CLIs: the "Controls satisfied" header may appear only when there is at least one automatic check and all of them pass. With zero automatic checks the header reads "Controls in scope (no automatic checks; judgment required):". The JSON output does not change. This applies to every area with zero automatic checks (today `rag-security` and `binding-claims`).
+
 ## 5. Routing and counts
 - `aigis classify --traits uses-llm,is-external` recommends `binding-claims`. `aigis classify --traits uses-llm,is-internal` does not.
 - Its OWASP id shows in the controls of a classify result that includes the guide.
@@ -78,6 +80,7 @@ File `content/skills/areas/binding-claims.md`, title **"Binding promises and fac
 5. `agent-tool-safety.md` gained the new part, at most 600 characters, with the four points in section 3; a diff shows no other change to that file.
 6. `content/verify/checklist-binding-claims.md` exists in both copies. `aigis verify binding-claims --auto .` exits 0 in both CLIs, lists the judgment items, and reports zero automatic checks.
 7. README counts are updated in every README that states them.
+10. `aigis verify binding-claims --auto .` and `aigis verify rag-security --auto .` do not print "Controls satisfied"; they print the "no automatic checks" header. An area whose automatic checks all pass on a project still prints "Controls satisfied". Node and Python print the same header text. The JSON output for these commands is byte-identical to before.
 8. `npm test` passes. Every baseline or hash that changed is listed with its reason.
 9. No control id appears in the new guide that is not already present somewhere in `content/` before this change.
 

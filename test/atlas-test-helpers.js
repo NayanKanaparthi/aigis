@@ -21,6 +21,8 @@ const TS5 = `${TS1},jurisdiction-eu`;
 const AREA_IDS = ['audit-logging', 'bias-monitoring', 'confidence-scoring', 'data-integrity', 'explainability', 'fallback-patterns', 'human-oversight', 'input-validation', 'monitoring', 'output-sanitization', 'pii-handling', 'prompt-security', 'rag-security', 'rate-limiting', 'supply-chain'];
 const EU_AREA_IDS = ['eu-ai-act-art-9-risk-management', 'eu-ai-act-art-13-deployer-transparency', 'eu-ai-act-art-50-transparency-disclosure', 'eu-ai-act-art-73-incident-reporting'];
 const NEW_AREA_IDS = ['agent-permissions', 'agent-tool-safety'];
+// Guides routed by trait is-external (binding-claims). Recorded baselines predate them, so comparisons strip them and re-add them only when is-external is in the traits.
+const EXTERNAL_AREA_IDS = ['binding-claims'];
 const UNIVERSAL_AREA_IDS = [...AREA_IDS, ...NEW_AREA_IDS];
 const FORBIDDEN = /ATLAS[ -]?(compliant|compliance|certified|certification)|complies with ATLAS|risk[ -]?scor(e|es|ed|ing)/i;
 
@@ -167,4 +169,4 @@ function runCases(cases) {
   process.exitCode = failures ? 1 : 0;
 }
 
-module.exports = { assert, fs, os, path, ROOT, FIXTURES, BASELINE, DISCLAIMER, ATLAS_VERSION, ATLAS_SHA256, FORBIDDEN, DS1, DS2, DS3, TS1, TS2, TS3, TS5, AREA_IDS, EU_AREA_IDS, NEW_AREA_IDS, UNIVERSAL_AREA_IDS, sha256, read, json, requireFile, requireGold, run, commandRecord, baseline, maskVolatile, stripAtlas, parseJsonOutput, includedByArea, entryPointRows, directMitigations, assertNoForbidden, outputHasDisclaimer, makeScratch, mutateScratch, runCases };
+module.exports = { assert, fs, os, path, ROOT, FIXTURES, BASELINE, DISCLAIMER, ATLAS_VERSION, ATLAS_SHA256, FORBIDDEN, DS1, DS2, DS3, TS1, TS2, TS3, TS5, AREA_IDS, EU_AREA_IDS, NEW_AREA_IDS, EXTERNAL_AREA_IDS, UNIVERSAL_AREA_IDS, sha256, read, json, requireFile, requireGold, run, commandRecord, baseline, maskVolatile, stripAtlas, parseJsonOutput, includedByArea, entryPointRows, directMitigations, assertNoForbidden, outputHasDisclaimer, makeScratch, mutateScratch, runCases };

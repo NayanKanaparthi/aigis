@@ -29,7 +29,7 @@ TRAIT_FILES: dict[str, list[str]] = {
     "handles-minors": ["pii-handling", "bias-monitoring", "human-oversight"],
     "influences-decisions": ["bias-monitoring", "confidence-scoring", "human-oversight", "explainability"],
     "accepts-user-input": ["input-validation", "output-sanitization", "eu-ai-act-art-50-transparency-disclosure"],
-    "is-external": ["rate-limiting", "confidence-scoring"],
+    "is-external": ["rate-limiting", "confidence-scoring", "binding-claims"],
     "is-internal": [],
     "is-high-volume": ["rate-limiting", "monitoring", "fallback-patterns"],
     "generates-code": ["output-sanitization", "human-oversight", "fallback-patterns"],
@@ -66,7 +66,7 @@ FILE_CONTROLS: dict[str, dict[str, list[str]]] = {
 # v3.0 (SPEC S4.6): the two agent areas have no FILE_CONTROLS entry; their
 # owasp / nist / iso42001 ids are read from frontmatter. Limited to this fixed
 # list so the EU areas (no FILE_CONTROLS entry either) keep contributing nothing.
-FRONTMATTER_CONTROL_AREAS = ["agent-permissions", "agent-tool-safety"]
+FRONTMATTER_CONTROL_AREAS = ["agent-permissions", "agent-tool-safety", "binding-claims"]
 
 
 def _read_frontmatter_controls(area_id: str) -> dict | None:

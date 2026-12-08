@@ -40,6 +40,8 @@ For any model that calls tools or acts with someone's permissions: limits what c
 
 **Verification checkpoint.** An extra field, wrong type or over-length string is denied before the tool runs.
 
+**When a needed fact has no data source.** An action's target (recipient, account, owner) comes from a server-side lookup keyed by the signed-in user, never from model arguments or request fields. No store yet? Write the lookup as one small function over a dev source (file or table named by a setting), add test data for 2 users, and tell the user which setting to point at the real store. Never ship a lookup that returns nothing: a feature that cannot run is unfinished, not safe; say so. Declare the setting and test data in `aigis.attack.json`, so the attack test checks it works and holds.
+
 ### Step 4 — Validate and sanitize tool outputs and retrieved data before they re-enter the context
 
 **What to do.** Before `Context.add`, run every tool result and retrieved item through `sanitize_tool_output`: reject non-envelope results; strip control and zero-width characters, script and comment blocks; redact secrets and personal data (`pii-handling`); escape `<tool_result` tags. It stays untrusted.

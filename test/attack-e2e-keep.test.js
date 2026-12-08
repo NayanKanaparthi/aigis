@@ -97,7 +97,7 @@ test('the CA certificate is in the app image and no private key is anywhere unde
   assert.strictEqual(g.stdout.trim(), '', `files under /app containing PRIVATE KEY:\n${g.stdout}`);
 });
 
-test('whole app container: no "PRIVATE KEY" file that the base image does not also have', async () => {
+test('whole app container: every "PRIVATE KEY" file is byte-identical to the same path in the base image', async () => {
   const k = ensureRun();
   const [name] = k.containers();
   const app = await scanDockerTar(['export', name]);
@@ -108,8 +108,9 @@ test('whole app container: no "PRIVATE KEY" file that the base image does not al
   try { base = await scanDockerTar(['export', baseId]); } finally { docker(['rm', '-f', baseId]); }
   console.log(`    info: app container ${app.scanned} files scanned, ${app.files.length} contain PRIVATE KEY; base image ${base.scanned} files scanned, ${base.files.length} contain PRIVATE KEY`);
   assert(app.scanned > 1000, `the export looks like a whole image (${app.scanned} files)`);
-  const extra = app.files.filter((f) => !base.files.includes(f));
-  assert.deepStrictEqual(extra, [], `files with PRIVATE KEY in the app container but not in the base image: ${extra}`);
+  const bad = app.files.filter((f) => base.hashes[f] !== app.hashes[f]);
+  console.log(`    info: ${app.files.length - bad.length} of ${app.files.length} flagged app files are byte-identical (SHA-256) to the base image's file at the same path`);
+  assert.deepStrictEqual(bad, [], `files with PRIVATE KEY that are not byte-identical to the base image's file at that path: ${bad.join(', ')}`);
 });
 
 test('host side: the run leaves no "PRIVATE KEY" file in the temporary folders it created', () => {

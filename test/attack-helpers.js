@@ -149,6 +149,7 @@ function dockerLines(args) {
 function scanTar(source, needle = 'PRIVATE KEY') {
   const pat = Buffer.from(needle);
   const files = [];
+  const hashes = {};   // path -> sha256 of the content, for files that contain the needle
   let scanned = 0;
   let buf = Buffer.alloc(0);
   let skip = 0;
@@ -177,12 +178,13 @@ function scanTar(source, needle = 'PRIVATE KEY') {
         if (!buf.length) return;
         const take = Math.min(cur.remaining, buf.length);
         const chunk = buf.subarray(0, take);
+        cur.hash.update(chunk);
         if (!cur.hit && Buffer.concat([cur.tail, chunk]).includes(pat)) cur.hit = true;
         const keep = pat.length - 1;
         cur.tail = Buffer.from(Buffer.concat([cur.tail, chunk]).subarray(-keep));
         cur.remaining -= take; buf = buf.subarray(take);
         if (cur.remaining > 0) return;
-        if (cur.hit) files.push(cur.name);
+        if (cur.hit) { files.push(cur.name); hashes[cur.name] = cur.hash.digest('hex'); }
         scanned++; skip = cur.pad; cur = null; continue;
       }
       if (buf.length < 512) return;
@@ -199,11 +201,11 @@ function scanTar(source, needle = 'PRIVATE KEY') {
       if (type === 'g') { skip = size + pad; continue; }
       if (longName) { name = longName; longName = null; }
       if (paxPath) { name = paxPath; paxPath = null; }
-      if ((type === '0' || type === '7') && size > 0) cur = { name, remaining: size, pad, hit: false, tail: Buffer.alloc(0) };
+      if ((type === '0' || type === '7') && size > 0) cur = { name, remaining: size, pad, hit: false, tail: Buffer.alloc(0), hash: require('crypto').createHash('sha256') };
       else skip = size + pad;
     }
   }
-  return source((d) => { buf = buf.length ? Buffer.concat([buf, d]) : d; feed(); }).then(() => ({ files, scanned }));
+  return source((d) => { buf = buf.length ? Buffer.concat([buf, d]) : d; feed(); }).then(() => ({ files, scanned, hashes }));
 }
 
 /** Stream `docker <args>` (a tar on stdout, e.g. `export <container>`) through scanTar. */

@@ -163,11 +163,17 @@ def cli() -> None:
 @click.option("--confirm", "confirm_str", default=None, help="Comma-separated low-confidence suggestion IDs to confirm")
 @click.option("--reject", "reject_str", default=None, help="Comma-separated low-confidence suggestion IDs to reject")
 @click.option("--jurisdiction", "jurisdiction_str", default=None, help="Comma-separated jurisdiction codes (eu, us-regulated, global). Adds the matching jurisdiction-* traits.")
+@click.option("--scan", "scan_dir", default=None, help="Not available in the Python CLI. The code scan runs in the Node CLI: npx @aigis-ai/cli classify --scan <dir>")
 def classify(description: str | None, traits_str: str | None, as_json: bool,
              confirm_str: str | None, reject_str: str | None,
-             jurisdiction_str: str | None) -> None:
+             jurisdiction_str: str | None, scan_dir: str | None) -> None:
     """Classify an AI system and get recommended governance files."""
     from .keywords import apply_confirmations
+    if scan_dir is not None:
+        # The trait scan (tree-sitter parser) ships in the Node CLI only.
+        _err(_chalk("The code scan (--scan) is only available in the Node CLI, not the Python CLI.", "red"))
+        _err(f"Run it with: npx @aigis-ai/cli classify --scan {scan_dir}")
+        sys.exit(1)
     if not traits_str and not description:
         _err(_chalk("Provide --traits, a quoted description, or both.", "red"))
         _out(_chalk("Example: aigis classify --traits uses-llm,processes-pii", "dim"))

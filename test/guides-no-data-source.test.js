@@ -43,7 +43,7 @@ h.runCases([
     assert.ok(text.includes(HEADING), `Done means 5: added text lacks the heading "${HEADING}"`);
     assert.ok(/server-side/i.test(text) && /look-?up/i.test(text) && /signed-in/i.test(text), 'Done means 5 (point 1): lookup is server-side and keyed by the signed-in user');
     assert.ok(/(never|not)[^.\n]*(model'?s? arguments?|model arguments?|model)/i.test(text) && /request field|request/i.test(text), 'Done means 5 (point 1): never from the model arguments or a request field');
-    assert.ok(/development/i.test(text) && /test data/i.test(text), 'Done means 5 (point 2): a development source and test data');
+    assert.ok(/(development|dev) source/i.test(text) && /test data/i.test(text), 'Done means 5 (point 2): a development source and test data');
     assert.ok(/(two|2) users/i.test(text), 'Done means 5 (point 2): test data for at least two users');
     assert.ok(/setting/i.test(text), 'Done means 5 (point 2): tell the user which setting to point at the real store');
     assert.ok(/never ship[^.\n]*(returns? nothing|look-?up)|returns? nothing/i.test(text), 'Done means 5 (point 3): never ship a lookup that returns nothing');

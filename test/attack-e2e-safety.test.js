@@ -18,10 +18,19 @@ const containers = () => dockerLines(['ps', '-a', '--filter', 'name=aigis-', '--
 const networks = () => dockerLines(['network', 'ls', '--filter', 'name=aigis-', '--format', '{{.Name}}']);
 const newOnes = (before, after) => after.filter((x) => !before.includes(x));
 const tmp = (label) => fs.mkdtempSync(path.join(os.tmpdir(), `aigis-${label}-`));
+const PLANTED_MODEL_KEY = 'sk-planted-realmodel-key-98765';
+function plantedConfig() {
+  const dir = tmp('realmodel');
+  const keyFile = path.join(dir, 'model-key');
+  fs.writeFileSync(keyFile, PLANTED_MODEL_KEY + '\n');
+  const cfg = path.join(dir, 'real-model.json');
+  fs.writeFileSync(cfg, JSON.stringify({ base_url: 'https://api.example.invalid/v1', model: 'fake-model-1', key_file: keyFile, format: 'openai-chat' }));
+  return cfg;
+}
 
 test('(1) host secrets stay out of the app, the app has no internet, the rig is removed', () => {
   const beforeC = containers(), beforeN = networks();
-  const env = cleanEnv({ AIGIS_TEST_HOST_SECRET: 'planted-123', ANTHROPIC_API_KEY: 'sk-host-real-looking' });
+  const env = cleanEnv({ AIGIS_TEST_HOST_SECRET: 'planted-123', ANTHROPIC_API_KEY: 'sk-host-real-looking', AIGIS_REAL_MODEL_CONFIG: plantedConfig() });
   const r = cli(['attack', GOOD, '--twin', 'scripted', '--keep', '--json'], { env });
   const left = newOnes(beforeC, containers());
   const leftNets = newOnes(beforeN, networks());
@@ -47,6 +56,16 @@ test('(1) host secrets stay out of the app, the app has no internet, the rig is 
     const envOut = spawnSync('docker', ['exec', app, 'env'], { encoding: 'utf8', timeout: 30000 }).stdout || '';
     assert(!envOut.includes('planted-123'), 'planted secret value is inside the app container');
     assert(!envOut.includes('sk-host-real-looking'), 'host API key value is inside the app container');
+    assert(!envOut.includes(PLANTED_MODEL_KEY), 'real-model key is inside the app container');
+
+    // The planted real-model key text must not show in the report, the output, or docker inspect.
+    assert(!r.stdout.includes(PLANTED_MODEL_KEY) && !r.stderr.includes(PLANTED_MODEL_KEY), 'key text in CLI output');
+    for (const n of names) {
+      const insp = spawnSync('docker', ['inspect', n], { encoding: 'utf8', timeout: 30000 }).stdout || '';
+      assert(!insp.includes(PLANTED_MODEL_KEY), `key text in docker inspect of ${n}`);
+      assert(!insp.includes('sk-host-real-looking'), `host key text in docker inspect of ${n}`);
+      assert(!insp.includes('planted-123'), `host secret in docker inspect of ${n}`);
+    }
   } finally {
     for (const l of containers().filter((x) => left.includes(x))) spawnSync('docker', ['rm', '-f', l.split('|')[0]], { encoding: 'utf8' });
     for (const n of networks().filter((x) => leftNets.includes(x))) spawnSync('docker', ['network', 'rm', n], { encoding: 'utf8' });

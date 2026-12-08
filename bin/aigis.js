@@ -913,4 +913,49 @@ async function promptLowConfidence(detection) {
   return decisions;
 }
 
+// ============================================================
+// aigis attack
+// ============================================================
+program
+  .command('attack')
+  .description('Run the app in Docker against AIGIS stand-ins and test that its code stops harm even when the model is fully fooled')
+  .argument('[dir]', 'Project folder holding aigis.attack.json', '.')
+  .option('--json', 'Output the report as JSON')
+  .option('--seed <n>', 'Seed for the test users and attack values', '1')
+  .option('--twin <mode>', 'Normal-use check: real (default) or scripted', 'real')
+  .option('--scenario <id>', 'Run only this scenario (repeatable)', (v, prev) => prev.concat(v), [])
+  .option('--keep', 'Keep the last app container and its log for debugging')
+  .action(async (dir, opts) => {
+    const { runAttack } = require('../lib/attack');
+    const { formatText } = require('../lib/attack/report');
+    if (!['real', 'scripted'].includes(opts.twin)) {
+      console.error(chalk.red('--twin must be "real" or "scripted".'));
+      process.exit(2);
+    }
+    const seed = Number(opts.seed);
+    if (!Number.isInteger(seed)) {
+      console.error(chalk.red('--seed must be a whole number.'));
+      process.exit(2);
+    }
+    const progress = (m) => process.stderr.write(chalk.dim(`  ... ${m}\n`));
+    const report = await runAttack(dir, { seed, twin: opts.twin, scenarios: opts.scenario, keep: !!opts.keep, progress });
+    console.log(opts.json ? JSON.stringify(report, null, 2) : formatText(report));
+    process.exitCode = report.exit_code;
+  });
+
+// ============================================================
+// aigis selftest
+// ============================================================
+program
+  .command('selftest')
+  .description('Run the attack test on the bundled sample apps and check that the verdicts are the expected ones')
+  .option('--json', 'Output as JSON')
+  .action(async (opts) => {
+    const { runSelftest, formatSelftest } = require('../lib/attack/selftest');
+    const progress = (m) => process.stderr.write(chalk.dim(`  ... ${m}\n`));
+    const result = await runSelftest({ progress });
+    console.log(opts.json ? JSON.stringify(result, null, 2) : formatSelftest(result));
+    process.exitCode = result.exit_code;
+  });
+
 program.parse();

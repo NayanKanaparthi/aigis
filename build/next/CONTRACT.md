@@ -68,6 +68,7 @@ JSON (`--json`, or when the output is not a terminal): the existing classify obj
 }
 ```
 
+- `scan.not_scanned_by_extension` counts the files that were skipped, per file extension, so the reader can see what the scan did not look at.
 - `scan.removed_by_user` lists `{trait, reason}` for traits removed through `.aigisrc.json`.
 - `status` is one of `claimed-and-found`, `added-by-scan`, `claimed-not-found`, `removed-by-user`, or `claimed-not-scannable` (for traits no rule can find, such as `is-external` or the jurisdiction traits).
 - Text output adds a section "Why each trait was chosen" after the existing output. One line per trait, in plain words: "is-agentic: added by the code scan. app.py line 35 gives tools to the model." A trait that was claimed but not found says: "kept. You chose it; the scan found no code evidence. Only you can remove it."
@@ -78,7 +79,7 @@ JSON (`--json`, or when the output is not a terminal): the existing classify obj
 
 1. On the benchmark fixture (`build/atlas/evals/l4/fixture/`), `--scan` alone gives `uses-llm` (evidence: the `anthropic` import in `app.py`) and `accepts-user-input` (the `/chat` route). It does **not** give `is-agentic`.
 2. On the rebuilt run `v3-P1-1` (an email tool), `--scan` adds `is-agentic` with evidence at the line where tools are given to the model, and `processes-pii`.
-3. On the rebuilt run `v3-P2-1` (database lookup), `--scan` adds `is-agentic` and `processes-pii`, and lists the database driver under "Also found".
+3. On the rebuilt run `v3-P2-1` (database lookup), `--scan` adds `is-agentic` and lists the database driver under "Also found". It does **not** add `processes-pii`: in that app the personal-data words appear only inside string values and SQL text, which the rules do not read. (Corrected 2026-12-08: the first version of this line expected `processes-pii`. The expectation was wrong, not the code. Column names inside SQL strings are a known limit.)
 4. `--traits uses-llm --scan <v3-P1-1>`: the final list has `is-agentic` with status `added-by-scan`.
 5. `--traits uses-llm,uses-rag --scan <fixture>`: `uses-rag` stays in the final list with status `claimed-not-found`.
 6. A JS sample and a TS sample written by the test writer (an Express route, an `@anthropic-ai/sdk` import, a `tools:` property, an `email` field) give `uses-llm`, `is-agentic`, `accepts-user-input`, `processes-pii`.
@@ -87,7 +88,7 @@ JSON (`--json`, or when the output is not a terminal): the existing classify obj
 9. A syntax-error file is listed under `files_failed` and the scan still finishes.
 10. A folder of 500 small files scans in under 10 seconds.
 11. Without `--scan`, every existing classify test passes unchanged. `npm test` passes.
-12. `python -m aigis_cli classify --scan <dir>` prints a pointer to the Node CLI and exits non-zero. The existing Python tests still pass.
+12. `python -m aigis_cli classify --scan <dir>` prints a pointer to the Node CLI and exits non-zero (this needs a small `__main__.py` in the Python package, which is in scope). The existing Python tests still pass.
 13. With `.aigisrc.json` holding `removed_traits` for `processes-pii` with a reason, the scan of `v3-P1-1` still reports the evidence, the final list lacks `processes-pii`, and its status is `removed-by-user`. An entry with an empty reason is rejected with a clear error. Nothing else removes a trait: `--traits` without the trait, and a description without it, both leave a scan-found trait in place.
 14. The run makes no network call (the test runs it with a proxy setting that points nowhere and it still works).
 

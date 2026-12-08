@@ -12,7 +12,7 @@ The danger the rule exists for is text that someone other than the signed-in use
 4. So the common flow "look up my orders, then refund the one I named" runs without an extra confirmation when the target came from the user's message and code checks ownership, state and limits. The taint and approval rules still apply in full whenever untrusted text is in context.
 
 ## Where
-- `content/skills/areas/agent-tool-safety.md`: Step 1 (what is trusted and untrusted) and, if needed, one sentence in Step 2. Keep every existing rule. The file's size cap rises from 12,800 to 13,300 characters (the test writer makes the edit).
+- `content/skills/areas/agent-tool-safety.md`: Step 1 (what is trusted and untrusted) and, if needed, one sentence in Step 2. Keep every existing rule. The file's size cap rises from 12,800 to 13,900 characters (raised from a first plan of 13,300 after the builder showed the working examples need the room; the test writer makes the edit).
 - `content/skills/areas/human-oversight.md`: where Pattern 1 says "untrusted content", one short clause that points to the same meaning.
 - The working examples in `agent-tool-safety.md` (`Context.add` and the trust labels) must agree with the text: show how a structured, user-scoped result is added without tainting, and how free text is added as untrusted. Keep the examples short and working.
 - Python content copies identical.

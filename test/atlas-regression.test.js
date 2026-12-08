@@ -20,7 +20,7 @@ function oldControls(areas){const state=baseline('area-state'),out={owasp:new Se
 function normalizeClassify(value){const out=stripAtlas(value);out.implement_files=out.implement_files.filter((id)=>!NEW_AREA_IDS.includes(id));out.controls=oldControls(out.implement_files);return out;}
 function assertSearchListsAreas(got){
  // Pre-existing 2.1.1 bug fixed in 3.0.0: lib/search.js read a missing content/implement directory, so `search --list` listed no areas.
- assert.strictEqual(got.status,0,got.stderr);const dir=path.join(ROOT,'content/skills/areas'),ids=fs.readdirSync(dir).filter((f)=>f.endsWith('.md')).map((f)=>f.slice(0,-3));assert.ok(ids.length>=21,'area files missing');
+ assert.strictEqual(got.status,0,got.stderr);const dir=path.join(ROOT,'content/skills/areas'),ids=fs.readdirSync(dir).filter((f)=>f.endsWith('.md')).map((f)=>f.slice(0,-3));assert.ok(ids.length>=22,'area files missing');
  for(const id of ids){const title=require('gray-matter')(fs.readFileSync(path.join(dir,`${id}.md`),'utf8')).data.title;assert.ok(title,`${id} has no title`);const row=got.stdout.split('\n').find((line)=>new RegExp(`^  ${id}\\s`).test(line));assert.ok(row,`search --list does not list ${id}`);assert.ok(row.includes(title),`search --list row for ${id} lacks its title`);}}
 function assertAuditFixed(args,got,old){
  // Pre-existing 2.1.1 bug fixed in 3.0.0: the baseline recorded a crash (exit 1, File not found: verify/checklist-eu-ai-act-art-50-...). Areas without a checklist are now reported as "no checklist yet" and excluded from the denominator.

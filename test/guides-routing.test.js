@@ -41,6 +41,16 @@ h.runCases([
       assert.deepStrictEqual(p.controls.owasp, n.controls.owasp, `Done means 4: Python and Node OWASP controls differ for ${t}`);
     }
   }],
+  ['done-means 7: both SKILL.md copies say 22 guides and 18 verify checklists, never 21 and 17', () => {
+    for (const rel of ['SKILL.md', 'cli-python/aigis_cli/SKILL.md']) {
+      const text = readme(rel);
+      const m = text.match(/(\d+) today, (\d+) of them with a verify checklist/);
+      assert.ok(m, `Done means 7: ${rel} no longer states the guide and checklist counts`);
+      assert.strictEqual(m[1], '22', `Done means 7: ${rel} says ${m[1]} guides, expected 22`);
+      assert.strictEqual(m[2], '18', `Done means 7: ${rel} says ${m[2]} verify checklists, expected 18`);
+      assert.ok(!/\b21 (governance )?(areas|guides|today)\b/.test(text) && !/\b17 (verify )?checklists\b/.test(text) && !/\b17 of them\b/.test(text), `Done means 7: ${rel} still says 21 guides or 17 checklists`);
+    }
+  }],
   ['done-means 7: both READMEs say 22 guides and 18 verify checklists, never 21 and 17', () => {
     for (const rel of ['README.md', 'cli-python/README.md']) {
       const text = readme(rel);

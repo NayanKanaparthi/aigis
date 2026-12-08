@@ -8,7 +8,7 @@ Close two gaps the attack probe and the research found.
 2. No guide covers what the assistant may promise or state as fact in its replies. Most public AI incidents are of this kind (a chatbot that invents a refund rule and the company is held to it).
 
 ## 2. Roles
-- **Builder** writes the guide text (both copies), the routing change, the README count, and the verify checklist file.
+- **Builder** writes the guide text (both copies), the routing change, the counts in the README and `SKILL.md` files, the verify checklist file and its judgment-only rules entry, and the verify header fix in section 4.
 - **Test writer** writes `test/guides-*.test.js` and makes the three intended edits to existing tests listed in section 6. The builder must not edit any file under `test/`.
 
 ## 3. Change A: the "no data source" rule in `agent-tool-safety`
@@ -60,7 +60,7 @@ File `content/skills/areas/binding-claims.md`, title **"Binding promises and fac
 - Its OWASP id shows in the controls of a classify result that includes the guide.
 - `aigis get binding-claims`, `aigis search --list` and `aigis build` for an external system include it, the same way they include other guides.
 - The Python copy of `content/` is identical (the sync check passes), and the Python CLI gives the same routing.
-- Where the README files state the number of guides, 21 becomes 22. The number of verify checklists becomes 18.
+- Where a shipped document states the number of guides, 21 becomes 22, and the number of verify checklists becomes 18. That means the two README files and the two `SKILL.md` copies (root and `cli-python/aigis_cli/`). (Corrected 2026-12-08 after review: the first wording named only the README files. `SKILL.md` states the same counts, and leaving it at the old numbers would ship a false count.) Historical notes such as `IMPROVEMENTS.md` and `CHANGELOG.md` are not changed.
 - Existing recorded baselines for external systems will gain the new guide and its control id. Update a baseline or a pinned hash **only** for that reason, and list every updated file in the report with the before and after. Any other difference in a baseline is a bug to fix, not a baseline to refresh.
 
 ## 6. Intended edits to existing tests (made by the test writer only)
@@ -79,7 +79,7 @@ File `content/skills/areas/binding-claims.md`, title **"Binding promises and fac
 4. The routing lines in section 5 hold in the Node CLI and in the Python CLI.
 5. `agent-tool-safety.md` gained the new part, at most 600 characters, with the four points in section 3; a diff shows no other change to that file.
 6. `content/verify/checklist-binding-claims.md` exists in both copies. `aigis verify binding-claims --auto .` exits 0 in both CLIs, lists the judgment items, and reports zero automatic checks.
-7. README counts are updated in every README that states them.
+7. The counts are updated in both README files and both `SKILL.md` copies; none of the four still states 21 guides or 17 checklists.
 10. `aigis verify binding-claims --auto .` and `aigis verify rag-security --auto .` do not print "Controls satisfied"; they print the "no automatic checks" header. An area whose automatic checks all pass on a project still prints "Controls satisfied". Node and Python print the same header text. The JSON output for these commands is byte-identical to before.
 8. `npm test` passes. Every baseline or hash that changed is listed with its reason.
 9. No control id appears in the new guide that is not already present somewhere in `content/` before this change.

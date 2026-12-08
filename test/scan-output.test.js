@@ -135,4 +135,23 @@ test('section 4: a scan folder that does not exist fails with a clear message an
   assert.ok(/exist|not found|no such/i.test(r.stdout + r.stderr), `a clear message is expected, got: ${r.stdout}${r.stderr}`);
 });
 
+test('done-means 15: a 3 MB .js file is listed in files_failed with a size reason; the scan finishes with other evidence', () => {
+  const tmp = H.tmpDir('scan-big-');
+  try {
+    H.fs.writeFileSync(H.path.join(tmp, 'small.py'), 'import anthropic\n');
+    const lines = [];
+    for (let i = 0; i < 220000; i++) lines.push(`var x${i} = 1;`);
+    const big = lines.join('\n') + '\n';
+    assert.ok(big.length > 2.5 * 1024 * 1024, 'test setup: big file must be about 3 MB');
+    H.fs.writeFileSync(H.path.join(tmp, 'big.js'), big);
+    const r = H.scanJson(tmp, ['--traits', 'uses-llm']);
+    assert.strictEqual(r.status, 0, `done-means 15: exit ${r.status}\n${r.stdout.slice(0, 400)}${r.stderr}`);
+    const f = r.json.scan.files_failed.find((x) => x.file === 'big.js');
+    assert.ok(f, `done-means 15: big.js must be in files_failed, got ${JSON.stringify(r.json.scan.files_failed)}`);
+    assert.ok(/large|size|MB|bytes/i.test(f.reason), `done-means 15: reason must mention size, got "${f.reason}"`);
+    assert.ok(r.json.scan.evidence.some((e) => e.rule === 'llm-sdk-import' && e.file === 'small.py' && e.trait === 'uses-llm'), 'done-means 15: evidence from small.py must still be reported');
+    assert.ok(r.json.scan.evidence.every((e) => e.file !== 'big.js'), 'done-means 15: no evidence from the skipped file');
+  } finally { H.rmrf(tmp); }
+});
+
 H.runTests('scan-output', tests);

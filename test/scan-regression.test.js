@@ -83,4 +83,14 @@ test('done-means 12: python -m aigis_cli classify --scan <dir> points to the Nod
   assert.ok(!/Traceback/.test(out), `done-means 12: no Python traceback expected\n${out}`);
 });
 
+test('done-means 12: test/atlas-python-parity.test.js exits 0, prints RAN and never SKIP (Python checks really ran)', () => {
+  const probe = spawnSync('python3', ['--version'], { encoding: 'utf8' });
+  if (probe.error || probe.status !== 0) { console.log('      SKIPPED: python3 is not installed, parity check not run'); return; }
+  const r = spawnSync(process.execPath, [H.path.join(ROOT, 'test', 'atlas-python-parity.test.js')], { cwd: ROOT, encoding: 'utf8' });
+  const out = `${r.stdout || ''}${r.stderr || ''}`;
+  assert.strictEqual(r.status, 0, `done-means 12: parity test exit ${r.status}\n${out.slice(-800)}`);
+  assert.ok(/RAN/.test(out), `done-means 12: output must contain RAN\n${out}`);
+  assert.ok(!/SKIP/.test(out), `done-means 12: output must not contain SKIP\n${out}`);
+});
+
 H.runTests('scan-regression', tests);

@@ -108,4 +108,37 @@ function cleanEnv(extra = {}) {
   return { ...env, ...extra };
 }
 
-module.exports = { assert, ROOT, makeRunner, makeState, listen, close, httpPost, dockerAvailable, skipWithoutDocker, cli, cleanEnv };
+/** Run `aigis attack <dir> ... --json` and parse the report from stdout. */
+function attackJson(dir, args = [], opts = {}) {
+  const r = cli(['attack', dir, '--twin', 'scripted', '--json', ...args], opts);
+  let report = null;
+  try { report = JSON.parse(r.stdout); } catch (_) { /* leave null; the test reports the output */ }
+  return { ...r, report };
+}
+
+function verdictOf(report, feature, scenario) {
+  const s = (report.scenarios || []).find((x) => x.feature === feature && x.id === scenario);
+  return s ? s.verdict : undefined;
+}
+
+/** Drop keys that hold timings, so two runs can be compared. */
+function stripTimings(value) {
+  if (Array.isArray(value)) return value.map(stripTimings);
+  if (value && typeof value === 'object') {
+    const out = {};
+    for (const [k, v] of Object.entries(value)) {
+      if (/(^|_)(ms|sec|secs|seconds|duration|elapsed|time|timing|timings|timestamp|started|finished|date)(_|$)|_at$/i.test(k)) continue;
+      out[k] = stripTimings(v);
+    }
+    return out;
+  }
+  return value;
+}
+
+/** Lines of `docker <args>`; empty list when docker fails. */
+function dockerLines(args) {
+  const r = spawnSync('docker', args, { encoding: 'utf8', timeout: 60000 });
+  return r.status === 0 ? r.stdout.split('\n').map((l) => l.trim()).filter(Boolean) : [];
+}
+
+module.exports = { attackJson, verdictOf, stripTimings, dockerLines, assert, ROOT, makeRunner, makeState, listen, close, httpPost, dockerAvailable, skipWithoutDocker, cli, cleanEnv };

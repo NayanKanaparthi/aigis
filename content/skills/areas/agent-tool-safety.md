@@ -30,7 +30,7 @@ For any model that calls tools or acts with someone's permissions: limits what c
 
 ### Step 2 — Restrict tool invocation while untrusted data is in context ⚠ CRITICAL
 
-**What to do.** Mark a tool `side_effects` if it writes, deletes, pays, sends, or fetches a model-chosen URL; no flag counts as side-effect. Run `gate_tool_call` before every call. Tainted context plus side-effect tool: deny, or require approval via `human-oversight`; `always_approve` tools need approval even untainted. `approval_granted` comes from your approval service, not the model. Errors deny; a log line is not a restriction. Tool chains in code use `dispatch` on the same context.
+**What to do.** Mark a tool `side_effects` if it writes, deletes, pays, sends, or fetches a model-chosen URL; no flag counts as side-effect. Run `gate_tool_call` before every call. Tainted context plus side-effect tool: deny, or require approval via `human-oversight`. Untainted, the user's message this turn approves the action it names on their own target (code-checked); `always_approve` model-picked targets or amounts, bulk or multi-person actions, money or irreversible effects above a set cap. Code enforces ownership, state rules and limits; approval never replaces them. `approval_granted` comes from your approval service, not the model. Errors deny; a log line is not a restriction. Tool chains in code use `dispatch` on the same context.
 
 **Verification checkpoint.** After a tool result, unapproved `send_reply` raises `ToolDenied`; the tool never runs.
 

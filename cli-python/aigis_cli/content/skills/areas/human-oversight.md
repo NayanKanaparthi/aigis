@@ -19,11 +19,14 @@ OWASP LLM06 addresses excessive agency — granting LLMs too much autonomy to ta
 
 ### Pattern 1: Principle of least privilege for tools
 
+`approval_required` marks tools that may need a separate approval, not tools that always do. When the signed-in user's own message in this turn names the action and a target they own (checked in code), and no untrusted content is in this turn's context, that message is the approval: run the tool. Require a separate confirmation or human approval when untrusted content is in context, the model chose a target or amount the user did not name, the action affects many records or other people, or it moves money or cannot be undone above a limit the app sets. Ownership, state rules and limits are enforced in code whether or not approval was given. Add a confirm step on every write only when the product owner asks for one; it is not the default.
+
 ```python
 # Define an explicit allowlist of tools the LLM can use
 ALLOWED_TOOLS = {
     "get_claim": {"type": "read", "approval_required": False},
     "search_policies": {"type": "read", "approval_required": False},
+    # approval_required: needs approval when the cases above apply (not on every call)
     "update_claim_status": {"type": "write", "approval_required": True},
     "send_customer_email": {"type": "write", "approval_required": True},
 }
@@ -47,6 +50,7 @@ def execute_tool(tool_name: str, params: dict, user_context: dict) -> dict:
 const ALLOWED_TOOLS = {
   getClaim: { type: 'read', approvalRequired: false },
   searchPolicies: { type: 'read', approvalRequired: false },
+  // approvalRequired: needs approval when the cases above apply (not on every call)
   updateClaimStatus: { type: 'write', approvalRequired: true },
   sendCustomerEmail: { type: 'write', approvalRequired: true },
 };

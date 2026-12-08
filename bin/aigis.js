@@ -2,7 +2,7 @@
 
 const { Command } = require('commander');
 const chalk = require('chalk');
-const { classify } = require('../lib/classify');
+const { classify, ALL_TRAITS } = require('../lib/classify');
 const { get, getTemplate, getAuditScan, getWorkflow, listWorkflows, getInfra, listInfras } = require('../lib/fetch');
 const { buildBrief, buildList, BriefTooLargeError } = require('../lib/build');
 const { getUserJurisdictions, filterAreasByJurisdiction } = require('../lib/jurisdiction');
@@ -31,10 +31,11 @@ program
   .option('--confirm <ids>', 'Comma-separated low-confidence suggestion IDs to confirm (no interactive prompt)')
   .option('--reject <ids>', 'Comma-separated low-confidence suggestion IDs to reject (no interactive prompt)')
   .option('--jurisdiction <codes>', 'Comma-separated jurisdiction codes (eu, us-regulated, global). Adds the matching jurisdiction-* traits to your set, overriding resolver detection.')
+  .option('--scan <dir>', 'Read the code in <dir> with a parser (offline, no AI) and add any trait it finds evidence for. Evidence only adds traits; only <dir>/.aigisrc.json "removed_traits" can remove one.')
   .argument('[description]', 'Natural language description (resolved via content/resolvers/triggers.json)')
   .action(async (description, opts) => {
     // Three modes: --traits only, description only, both (additive).
-    if (!opts.traits && !description) {
+    if (!opts.traits && !description && !opts.scan) {
       console.error(chalk.red('Provide --traits, a quoted description, or both.'));
       console.log(chalk.dim('Example: aigis classify --traits uses-llm,processes-pii'));
       console.log(chalk.dim('Example: aigis classify "customer chatbot with RAG"'));
@@ -78,7 +79,28 @@ program
     const jurisdictionTraits = opts.jurisdiction
       ? opts.jurisdiction.split(',').map((s) => s.trim()).filter(Boolean).map((c) => `jurisdiction-${c}`)
       : [];
-    const finalTraits = [...new Set([...resolved.final_traits, ...traitsFromFlag, ...jurisdictionTraits])].sort();
+    let finalTraits = [...new Set([...resolved.final_traits, ...traitsFromFlag, ...jurisdictionTraits])].sort();
+
+    // Trait scan (--scan <dir>): evidence from the parsed code can add traits.
+    // Only the project's .aigisrc.json "removed_traits" can take one out.
+    // Loaded lazily so classify without --scan never touches the parser.
+    let scanResult = null;
+    if (opts.scan) {
+      const scanLib = require('../lib/scan');
+      try {
+        const removed = scanLib.readRemovedTraits(require('path').resolve(opts.scan), ALL_TRAITS);
+        const facts = await scanLib.scanDirectory(opts.scan);
+        const resolvedScan = scanLib.resolveTraits(facts, finalTraits, removed);
+        finalTraits = resolvedScan.finalTraits;
+        scanResult = resolvedScan.scan;
+      } catch (e) {
+        if (e instanceof scanLib.ScanError || e instanceof scanLib.ScanParserError) {
+          console.error(chalk.red(`aigis classify --scan failed: ${e.message}`));
+          process.exit(1);
+        }
+        throw e;
+      }
+    }
 
     // Build a resolver report for transparency (in both JSON and text modes when description was given)
     const resolverReport = description ? {
@@ -91,12 +113,15 @@ program
     } : null;
 
     if (finalTraits.length === 0) {
-      const msg = 'No traits resolved from description or --traits flag.';
+      const msg = scanResult
+        ? 'No traits resolved from description, --traits flag or the code scan.'
+        : 'No traits resolved from description or --traits flag.';
       if (jsonMode) {
-        console.log(JSON.stringify({ error: msg, resolver: resolverReport }, null, 2));
+        console.log(JSON.stringify(scanResult ? { error: msg, resolver: resolverReport, scan: scanResult } : { error: msg, resolver: resolverReport }, null, 2));
       } else {
         console.error(chalk.red(msg));
         console.log(chalk.dim('Run "aigis traits" to see available traits.\n'));
+        if (scanResult) console.log(require('../lib/scan').formatScanText(scanResult, chalk));
       }
       process.exit(1);
     }
@@ -121,6 +146,7 @@ program
     };
 
     if (resolverReport) result.resolver = resolverReport;
+    if (scanResult) result.scan = scanResult;
 
     if (jsonMode) {
       console.log(JSON.stringify(result, null, 2));
@@ -200,6 +226,10 @@ program
     console.log(chalk.bold('\nSuggested workflow:'));
     console.log(chalk.green('  aigis workflow fastapi-llm'));
     console.log(chalk.dim('  (canonical file layout + wiring contracts; see `aigis workflow --list` for others)'));
+
+    if (scanResult) {
+      console.log(require('../lib/scan').formatScanText(scanResult, chalk));
+    }
   });
 
 // ============================================================

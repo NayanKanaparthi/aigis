@@ -13,7 +13,7 @@ You don't run Aigis. Your agent does. After one setup command, you describe what
 - **Two new areas for agentic systems.** `agent-permissions` covers agent identity, tool permissions and authority limits. `agent-tool-safety` covers tool invocation safety, validation of tool inputs and outputs, and scope drift.
 - **`aigis classify` recommends both new areas when a system is agentic** (`is-agentic`). Builds, audits and reports for agentic projects include them too.
 - **3.0 is additive: no command, flag or JSON key was removed or renamed.**
-- Aigis now ships 21 governance areas and 17 verify checklists.
+- Aigis now ships 22 governance areas and 18 verify checklists.
 - **MITRE ATLAS mitigations cited** by `aigis classify`, `aigis verify --auto`, `aigis report` and `aigis build`, next to the existing OWASP, NIST and ISO citations.
 - **`aigis threats`** builds a threat model from your traits: attacker techniques for your entry points, the mitigations MITRE links to each, the Aigis areas that help implement each one (in part), and the gaps.
 - **`aigis template threat-model`**, a fill-in threat model worksheet.

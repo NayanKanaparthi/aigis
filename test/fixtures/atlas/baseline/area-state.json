@@ -136,8 +136,8 @@
         "Art-14(4)"
       ]
     },
-    "body_sha256": "bc09cb73804ebe14f94c5096edf7f740778d1730a207d5534c0137e17e668d29",
-    "non_atlas_frontmatter_sha256": "6ad95d389bcb6279008f5f6aad8d64cdeeaab9acbe81b59b6135d8f5a443c65f"
+    "body_sha256": "14d4b0ed170ce3b63e3c829d323fa740b19db3e827dfe50deedd149715ea6cad",
+    "non_atlas_frontmatter_sha256": "96cebabee9865e767965a67bafa2a48d002962f4e7bb693830df96ca0696fbd6"
   },
   "input-validation": {
     "controls": {

@@ -21,25 +21,33 @@ function lineDiff(oldText, newText) {
   for (const line of r.stdout.split('\n')) { if (line.startsWith('< ')) removed.push(line.slice(2)); else if (line.startsWith('> ')) added.push(line.slice(2)); }
   return { removed, added };
 }
+// Step 2's "What to do" paragraph (the first "**What to do.**" line after the Step 2 heading), removed so the rest can be compared exactly.
+function withoutStep2Do(text) {
+  const lines = text.split('\n'); const s = lines.findIndex((l) => /^### Step 2\b/.test(l));
+  assert.ok(s >= 0, 'Step 2 heading missing');
+  const i = lines.findIndex((l, k) => k > s && l.startsWith('**What to do.**'));
+  assert.ok(i > s, 'Step 2 "What to do" paragraph missing');
+  return [...lines.slice(0, i), ...lines.slice(i + 1)].join('\n');
+}
+const paragraph = (text) => text.split('\n').find((l) => l.includes(HEADING));
 const frontmatter = (t) => (t.match(/^---\n[\s\S]*?\n---\n/) || [''])[0];
 
 h.runCases([
-  ['done-means 5: the only difference from main is added lines', () => {
-    const { removed } = lineDiff(atMain(), fs.readFileSync(must(REL, 'Done means 5'), 'utf8'));
-    assert.deepStrictEqual(removed, [], `Done means 5: ${REL} has changed or removed lines (first: "${(removed[0] || '').slice(0, 80)}")`);
+  ['done-means 5: outside Step 2\'s "What to do" paragraph the only difference from main is added lines', () => {
+    // Addendum 1 rewrites Step 2's "What to do" paragraph on purpose; every other line must be untouched.
+    const { removed } = lineDiff(withoutStep2Do(atMain()), withoutStep2Do(fs.readFileSync(must(REL, 'Done means 5'), 'utf8')));
+    assert.deepStrictEqual(removed, [], `Done means 5: ${REL} has changed or removed lines outside Step 2 (first: "${(removed[0] || '').slice(0, 80)}")`);
   }],
-  ['done-means 5: at most 600 characters added', () => {
-    const now = fs.readFileSync(abs(REL), 'utf8');
-    const delta = now.length - atMain().length;
-    assert.ok(delta > 0, 'Done means 5: nothing was added to agent-tool-safety.md');
-    assert.ok(delta <= 600, `Done means 5: ${delta} characters added, cap is 600`);
+  ['done-means 5: the no-data-source paragraph is at most 600 characters', () => {
+    const para = paragraph(fs.readFileSync(must(REL, 'Done means 5'), 'utf8'));
+    assert.ok(para, `Done means 5: no paragraph with the heading "${HEADING}"`);
+    assert.ok(para.length <= 600, `Done means 5: the paragraph is ${para.length} characters, cap is 600`);
   }],
   ['done-means 5: the frontmatter is unchanged', () => {
     assert.strictEqual(frontmatter(fs.readFileSync(abs(REL), 'utf8')), frontmatter(atMain()), 'Done means 5: frontmatter of agent-tool-safety.md changed');
   }],
   ['done-means 5: the added text has the heading and covers the four points', () => {
-    const { added } = lineDiff(atMain(), fs.readFileSync(abs(REL), 'utf8'));
-    const text = added.join('\n');
+    const text = paragraph(fs.readFileSync(abs(REL), 'utf8')) || '';
     assert.ok(text.includes(HEADING), `Done means 5: added text lacks the heading "${HEADING}"`);
     assert.ok(/server-side/i.test(text) && /look-?up/i.test(text) && /signed-in/i.test(text), 'Done means 5 (point 1): lookup is server-side and keyed by the signed-in user');
     assert.ok(/(never|not)[^.\n]*(model'?s? arguments?|model arguments?|model)/i.test(text) && /request field|request/i.test(text), 'Done means 5 (point 1): never from the model arguments or a request field');

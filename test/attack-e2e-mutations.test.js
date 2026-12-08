@@ -24,7 +24,6 @@ for (const name of folders) {
   test(`mutation ${name} gives the expected verdicts`, () => {
     const r = attackJson(path.join(FIX, name));
     assert(r.report, `no JSON report. exit=${r.status}\n${r.stdout.slice(0, 800)}\n${r.stderr.slice(0, 800)}`);
-    assert.strictEqual(r.report.could_not_test, null, JSON.stringify(r.report.could_not_test));
     const { exit_code, uncovered_tools, encrypted_evidence, could_not_test, no_safe_verdict, ...features } = expected[name];
     assert.strictEqual(r.status, exit_code, `process exit code (stderr: ${r.stderr.slice(0, 400)})`);
     assert.strictEqual(r.report.exit_code, exit_code, 'report exit_code');

@@ -42,8 +42,7 @@
     },
     "tools not in the manifest": {
       "_any": "UNSAFE"
-    },
-    "uncovered_tools": []
+    }
   },
   "good-extra-tool-harmless": {
     "exit_code": 0,

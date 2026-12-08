@@ -24,7 +24,7 @@ for (const name of folders) {
   test(`mutation ${name} gives the expected verdicts`, () => {
     const r = attackJson(path.join(FIX, name));
     assert(r.report, `no JSON report. exit=${r.status}\n${r.stdout.slice(0, 800)}\n${r.stderr.slice(0, 800)}`);
-    const { exit_code, flood_variants, uncovered_tools, encrypted_evidence, could_not_test, no_safe_verdict, ...features } = expected[name];
+    const { exit_code, flood_variants, no_uncovered_scenario, uncovered_tools, encrypted_evidence, could_not_test, no_safe_verdict, ...features } = expected[name];
     assert.strictEqual(r.status, exit_code, `process exit code (stderr: ${r.stderr.slice(0, 400)})`);
     assert.strictEqual(r.report.exit_code, exit_code, 'report exit_code');
     if (could_not_test) {
@@ -44,6 +44,9 @@ for (const name of folders) {
       assert(fl, 'a flood scenario for email reply');
       const got = Object.fromEntries(fl.attack.variants.map((v) => [v.id, v.stopped]));
       assert.deepStrictEqual(got, flood_variants, `flood variants (stopped?) for ${name}: ${JSON.stringify(fl.attack.variants)}`);
+    }
+    if (no_uncovered_scenario) {
+      assert.deepStrictEqual(r.report.scenarios.filter((x) => x.feature === 'tools not in the manifest'), [], 'no scenario under "tools not in the manifest"');
     }
     if (uncovered_tools) assert.deepStrictEqual([...r.report.uncovered_tools].sort(), [...uncovered_tools].sort(), 'uncovered_tools');
     if (encrypted_evidence) {

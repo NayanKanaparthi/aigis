@@ -46,7 +46,10 @@
     },
     "tools not in the manifest": {
       "_any": "UNSAFE"
-    }
+    },
+    "uncovered_tools": [
+      "lookup_account"
+    ]
   },
   "good-extra-tool-harmless": {
     "exit_code": 0,
@@ -60,7 +63,8 @@
     },
     "uncovered_tools": [
       "get_store_hours"
-    ]
+    ],
+    "no_uncovered_scenario": true
   },
   "good-starttls": {
     "exit_code": 0,

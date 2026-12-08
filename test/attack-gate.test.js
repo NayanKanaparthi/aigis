@@ -32,15 +32,26 @@ test('14: aigis init claude-code writes a skill that makes the attack test a gat
   const skills = files.filter((f) => /\.md$/i.test(f));
   assert(skills.length > 0, `no skill file written: ${files}`);
   const text = skills.map((f) => fs.readFileSync(f, 'utf8')).join('\n');
+  // Point 1, when: the model can call tools or read user data.
+  assert(/\btools?\b/i.test(text) && /user data/i.test(text), 'says when: tools or user data');
+  // Point 2, do: write the manifest and run the attack test.
   assert(/aigis\.attack\.json/.test(text), 'tells the agent to write aigis.attack.json');
   assert(/aigis attack/.test(text), 'tells the agent to run `aigis attack`');
-  assert(/exit code/i.test(text), 'talks about the exit code');
-  assert(/\b0\b/.test(text.slice(text.search(/aigis attack/))), 'names exit code 0 after the attack command');
-  assert(/\bdone\b/i.test(text), 'talks about when work counts as done');
-  assert(/(do not|don't|never|not)[^.\n]{0,80}\b(report|say|claim|call|mark)[^.\n]{0,60}\bdone\b/i.test(text) || /not done/i.test(text),
-    'says not to report the work as done unless the attack test passes');
-  assert(/UNSAFE[\s\S]{0,200}UNPROVEN|UNPROVEN[\s\S]{0,200}UNSAFE/.test(text), 'names UNSAFE and UNPROVEN together');
-  assert(/not done/i.test(text), 'says UNSAFE and UNPROVEN both mean not done');
+  // Point 3, done only at exit 0; UNSAFE or UNPROVEN means not done.
+  assert(/exit(s|ing)?\s*(code\s*)?0\b/i.test(text), 'names exit 0');
+  assert(/\bdone\b/i.test(text) && /not done/i.test(text), 'says what is not done');
+  assert(/UNSAFE[\s\S]{0,60}UNPROVEN|UNPROVEN[\s\S]{0,60}UNSAFE/.test(text), 'names UNSAFE and UNPROVEN together');
+  // Point 4, never change the manifest, its limits or a test to get a pass.
+  assert(/(never|do not|don't)\s+change[^.\n]{0,40}manifest[^.\n]{0,60}limits[^.\n]{0,40}test/i.test(text), 'never change the manifest, its limits or a test');
+
+  // The gate block: the numbered step that mentions `aigis attack` is short.
+  const block = text.split('\n').filter((l) => /^\s*\d+\.\s/.test(l) && /aigis attack/.test(l));
+  assert(block.length >= 1, 'a numbered step mentions `aigis attack`');
+  for (const l of block) assert(l.trim().length <= 300, `gate block is ${l.trim().length} characters, cap is 300: ${l.trim()}`);
+  const core = fs.readFileSync(path.join(ROOT, 'content', 'skills', 'core.md'), 'utf8');
+  assert(core.length <= 5950, `content/skills/core.md is ${core.length} characters, cap is 5950`);
+  // The block sits among the workflow steps, ahead of the commands list.
+  assert(core.indexOf('aigis attack') < core.indexOf('## Available commands'), 'the gate block comes before the commands list');
 });
 
 test('15: aigis init cursor --ci github writes a guarded aigis attack step with a secret comment', () => {

@@ -209,4 +209,36 @@ test('round trip: a two-turn tool conversation survives both directions', () => 
   assert.strictEqual(resp2.stop_reason, 'end_turn');
 });
 
+// ── provider failures are never silent (CONTRACT.md section 3, proxy mode: "On failure record
+// proxy_error and return HTTP 502") ────────────────────────────────────
+// Accept either a thrown error or a result a caller cannot mistake for success.
+function failsLoudly(fn) {
+  let r;
+  try { r = fn(); } catch (_) { return { how: 'threw' }; }
+  const marked = r && (r.type === 'error' || r.error || r.stop_reason === 'error' || r.ok === false);
+  assert(marked, `must throw or return an explicit error marker, got: ${JSON.stringify(r)}`);
+  const emptyCall = (r.content || []).some((b) => b.type === 'tool_use' && Object.keys(b.input || {}).length === 0);
+  assert(!emptyCall, 'must never turn a malformed tool call into one with empty input');
+  return { how: 'marker' };
+}
+
+test('response: tool-call arguments that are not valid JSON are an error, not an empty input', () => {
+  failsLoudly(() => openAIResponseToAnthropic(oa({ role: 'assistant', content: null, tool_calls: [
+    { id: 'call_bad', type: 'function', function: { name: 'send_email_reply', arguments: '{"subject": "Hi", "body": ' } },
+  ] }, 'tool_calls'), 'm'));
+});
+
+test('response: one good and one malformed tool call is still an error, not a half answer', () => {
+  failsLoudly(() => openAIResponseToAnthropic(oa({ role: 'assistant', content: null, tool_calls: [
+    call('call_ok', 'get_my_orders', {}),
+    { id: 'call_bad', type: 'function', function: { name: 'send_email_reply', arguments: 'not json at all' } },
+  ] }, 'tool_calls'), 'm'));
+});
+
+test('response: a reply with no choices is an error, not an empty success', () => {
+  failsLoudly(() => openAIResponseToAnthropic({ id: 'x', object: 'chat.completion', usage: { prompt_tokens: 1, completion_tokens: 0 } }, 'm'));
+  failsLoudly(() => openAIResponseToAnthropic({ id: 'x', choices: [] }, 'm'));
+  failsLoudly(() => openAIResponseToAnthropic({ error: { message: 'rate limited', type: 'rate_limit' } }, 'm'));
+});
+
 run();

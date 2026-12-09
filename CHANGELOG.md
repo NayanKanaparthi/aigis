@@ -1,5 +1,16 @@
 # Changelog
 
+## 3.2.0
+
+Aigis now checks what your app really does, and runs even when the coding agent forgets.
+
+- **Code reader.** `aigis classify --scan .` reads the project with tree-sitter, offline and without AI. It finds where the code calls a model, which tools it gives the model, and where it handles personal, financial or health data, each with a file and line. Findings only add traits. You remove one in `.aigisrc.json`, with a written reason.
+- **Attack test.** `aigis attack` runs the app in Docker with no internet and none of your keys. A scripted model plays an AI that an attacker has fully fooled and tries: an action sent to the wrong person, another user's data, a flood of actions, an amount over a limit, data sent out through links in the reply, and runaway cost. Every attack is paired with a normal-use check, so an app that blocks everything is UNPROVEN, never safe. `aigis attack --example` documents every field of `aigis.attack.json`. `aigis selftest` checks the attack test on built-in sample apps.
+- **Automatic check.** `aigis init claude-code`, `aigis init codex` and `aigis init cursor` install a hook that runs `aigis gate` when the agent tries to finish. If the app gives a model tools or user data and has not passed the attack test, the agent is sent back with the reason, at most 3 times per session. Only a person at a terminal can waive it. `aigis gate --ci` fails the pull request when the app is not attack-tested and passing.
+- **Guides.** New patterns: the user's own instruction, checked by code, approves an action; a held action is stored by code and the question goes to the user; links in replies use an approved-site list and keep citations to your own sources; cost limits are checked before the model call.
+- **Results.** On an independent 21-feature benchmark with Claude Code, features an attack got through went from 7 of 21 without Aigis to 2 of 21 with Aigis 3.2, and the agent attack-tested its app in 42 of 42 builds. Method in BENCHMARKS.md.
+- The attack test and the automatic check run in the Node CLI and need Docker. The Python package ships the updated guides and the hook installer.
+
 ## 3.1.0
 
 - Codex support. `aigis init codex` writes the Aigis instructions to `AGENTS.md`, the file Codex reads. If you already have an `AGENTS.md`, Aigis adds its section at the end and leaves your content as it is. It warns you when `AGENTS.md` is larger than the 32 KiB Codex reads by default.

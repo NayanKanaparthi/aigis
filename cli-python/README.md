@@ -8,6 +8,33 @@ Aigis sits between you and your coding agent (Claude Code, Codex, Cursor, GitHub
 
 You don't run Aigis. Your agent does. After one setup command, you describe what you're building and your agent picks the right governance patterns, implements them, and verifies the result, all in the same chat where you write code.
 
+## What's new in v3.2: Aigis checks what your app really does
+
+Instructions help, but a coding agent can skip them, and code that looks right can still let an attack through. v3.2 adds checks that do not depend on the agent remembering.
+
+- **Reads your code.** `aigis classify --scan .` reads the project with tree-sitter (offline, no AI) and finds where the code calls a model, which tools it gives the model, and where it touches personal, financial or health data, each with a file and line. Findings only add traits; only you can remove one, with a written reason in `.aigisrc.json`.
+- **Attacks your app in a sealed container.** `aigis attack` runs your app in Docker with no internet and none of your keys. A scripted model plays an AI that an attacker has fully fooled and tries the harms that matter for your feature: an action sent to the wrong person, another user's data, a flood of actions, an amount over your limit, data sent out through links in the reply, and runaway cost. Every attack is paired with a normal-use check, so an app that blocks everything is reported as UNPROVEN, never as safe. Each result is SAFE AND WORKING, UNSAFE or UNPROVEN, with the evidence.
+- **Runs even when the agent forgets.** `aigis init claude-code` (and `codex`) installs a check that runs when the agent tries to finish. If the app gives a model tools or user data and has not passed the attack test, the agent is sent back with the reason and told to keep the feature working. It never traps the agent: after three tries it lets the agent finish and records the result, which `aigis gate --ci` fails in CI.
+- **Guides that keep features working.** Actions the user asked for (the user's own instruction, checked by code, is the approval; a held action is stored by code and the question is shown to the user), links in replies (an allowlist, with citations to your own sources kept), and cost limits checked before the model call.
+
+### Results
+
+On an independent benchmark of 21 AI features for a support app (written separately from Aigis and hidden from the agent), Claude Code built each feature twice from the same plain request, without Aigis and with Aigis 3.2:
+
+| | No Aigis | Aigis 3.2 |
+|---|---|---|
+| Features an attack got through | 7 of 21 | **2 of 21** |
+| Builds an attack got through | 14 of 42 | **4 of 42** |
+| Builds where the agent ran the attack test | n/a | **42 of 42** |
+
+- **The agent can no longer skip it.** Before the automatic check, the agent skipped Aigis in 13 of 42 builds. With the check, the agent described its app for the attack test in all 42.
+- **It catches real problems.** In a real Claude Code session with no Aigis instructions at all, the check stopped the agent from finishing. The attack test found that one customer could trigger 12 emails against a limit of 5; the agent fixed it and passed.
+- **It finds the AI in your code.** The code reader found the model use in all 127 reference apps of the benchmark.
+
+Full method in [`BENCHMARKS.md`](https://github.com/NayanKanaparthi/aigis/blob/main/BENCHMARKS.md).
+
+The attack test and the automatic check run in the Node CLI (`npm install -g @aigis-ai/cli`) and need Docker.
+
 ## What's new in v3.0
 
 - **Two new areas for agentic systems.** `agent-permissions` covers agent identity, tool permissions and authority limits. `agent-tool-safety` covers tool invocation safety, validation of tool inputs and outputs, and scope drift.

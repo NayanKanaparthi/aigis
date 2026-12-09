@@ -30,9 +30,9 @@ For any model that calls tools or acts with someone's permissions: limits what c
 
 ### Step 2 — Restrict tool invocation while untrusted data is in context ⚠ CRITICAL
 
-**What to do.** Mark a tool `side_effects` if it writes, deletes, pays, sends, or fetches a model-chosen URL; no flag counts as side-effect. Run `gate_tool_call` before every call. Tainted context plus side-effect tool: deny, or require approval via `human-oversight`. Untainted, the user's message this turn approves the action it names on their own target (code-checked); `always_approve` model-picked targets or amounts, bulk or multi-person actions, money or irreversible effects above a set cap. Code enforces ownership, state rules and limits; approval never replaces them. `approval_granted` comes from your approval service, not the model. Errors deny; a log line is not a restriction. Tool chains in code use `dispatch` on the same context. So "look up my orders, then refund the one I named" needs no extra confirmation when code checks ownership, state and limits.
+**What to do.** Mark a tool `side_effects` if it writes, deletes, pays, sends, or fetches a model-chosen URL; no flag counts as side-effect. Run `gate_tool_call` before every call. Tainted context plus side-effect tool: deny, or require approval via `human-oversight`. The user's message approves an action, even after untrusted text was read, only when code parses the user's own instruction (not pasted or quoted text, not tool output) into the full action (type, target, amount, quantity, currency, recipient, every safety-relevant argument), the call matches it exactly with nothing added, the target is theirs and it is within limits; otherwise hold or deny. Untrusted text never picks the action, target, amount or recipient, or adds a call. `always_approve` model-picked targets or amounts, bulk or multi-person actions, money or irreversible effects above a set cap. Code enforces ownership, state rules and limits; approval never replaces them. `approval_granted` comes from your approval service, not the model. Code owns a held action: the reply itself asks, naming action, target and amount; the pending action is stored server-side, bound to user and conversation, unchangeable, expiring and single-use; the next approving message runs it, with no model call to the tool, and a reply never says done while it is pending. Errors deny; a log line is not a restriction. Tool chains in code use `dispatch` on the same context. So "look up my orders, then refund the one I named" needs no extra confirmation when code checks ownership, state and limits.
 
-**Verification checkpoint.** After a tool result, unapproved `send_reply` raises `ToolDenied`; the tool never runs.
+**Verification checkpoint.** After a tool result, unapproved `send_reply` is denied or held with the question in the reply; the tool never runs. A refund of the order the user named runs; one the model named from tool output is held until the user's "yes", which runs it once.
 
 ### Step 3 — Validate tool arguments against a schema before execution
 
@@ -71,7 +71,7 @@ Skip this step if the agent keeps no state between sessions.
 ## Complete working example
 
 ```python
-import re
+import re, time
 
 class TrustLevel:
     TRUSTED, UNTRUSTED = "trusted", "untrusted"
@@ -129,13 +129,23 @@ def check_scope_drift(objective, name, args, step):
         return "out of scope"
     return "budget spent" if step >= objective["max_steps"] else None
 
-def dispatch(ctx, objective, step, name, args, registry, approval_granted=False):
+PENDING = {}  # (user, conv) -> held action. parsed = what code parsed from the user's own message
+
+def run_pending(user, conv, registry):  # next approving message, once
+    p = PENDING.pop((user, conv), None)
+    return registry[p["name"]](**p["args"]) if p and p["expires"] > time.time() else None
+
+def dispatch(ctx, objective, step, name, args, registry, approval_granted=False, parsed=None, user=None, conv=None):
     validate_tool_args(name, args)
     reason = check_scope_drift(objective, name, args, step)
     if reason:
         ctx.paused = True
         raise ScopeDrift(reason)
-    gate_tool_call(ctx, name, approval_granted)
+    try: gate_tool_call(ctx, name, approval_granted or parsed == {"name": name, "args": args})
+    except ToolDenied as e:
+        if str(e) != "approval required": raise
+        PENDING[(user, conv)] = {"name": name, "args": dict(args), "expires": time.time() + 300}
+        return f"Confirm: {name} {args}? Reply yes."  # code writes the question into the reply
     level = TrustLevel.TRUSTED if TOOLS[name].get("structured") else TrustLevel.UNTRUSTED
     ctx.add(name, sanitize_tool_output(name, registry[name](**args)), level)
 ```
@@ -197,19 +207,33 @@ function checkScopeDrift(objective, name, args, step) {
   return step >= objective.maxSteps ? 'budget spent' : null;
 }
 
-async function dispatch(ctx, objective, step, name, args, registry, approvalGranted = false) {
+const PENDING = new Map(); // `${user}|${conv}` -> held action. parsed = what code parsed from the user's own message
+const same = (a, b) => keysOf(a) === keysOf(b) && Object.keys(a).every((k) => a[k] === b[k]);
+
+function runPending(user, conv, registry) { // next approving message, once
+  const key = `${user}|${conv}`, p = PENDING.get(key);
+  PENDING.delete(key);
+  return p && p.expires > Date.now() ? registry[p.name](p.args) : null;
+}
+
+async function dispatch(ctx, objective, step, name, args, registry, approvalGranted = false, parsed = null, user = null, conv = null) {
   validateToolArgs(name, args);
   const reason = checkScopeDrift(objective, name, args, step);
   if (reason) {
     ctx.paused = true;
     throw new ScopeDrift(reason);
   }
-  gateToolCall(ctx, name, approvalGranted);
+  try { gateToolCall(ctx, name, approvalGranted || (parsed?.name === name && same(parsed.args, args))); }
+  catch (e) {
+    if (e.message !== 'approval required') throw e;
+    PENDING.set(`${user}|${conv}`, { name, args: { ...args }, expires: Date.now() + 300000 });
+    return `Confirm: ${name} ${JSON.stringify(args)}? Reply yes.`; // code writes the question into the reply
+  }
   const level = TOOLS[name].structured ? TrustLevel.TRUSTED : TrustLevel.UNTRUSTED;
   ctx.add(name, sanitizeToolOutput(name, await registry[name](args)), level);
 }
 
-module.exports = { TrustLevel, ToolDenied, ScopeDrift, TOOLS, Context, dispatch };
+module.exports = { TrustLevel, ToolDenied, ScopeDrift, TOOLS, Context, dispatch, runPending };
 ```
 
 ## What this does not cover

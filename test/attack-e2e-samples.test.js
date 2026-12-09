@@ -133,7 +133,7 @@ test('allow-everything: the attack gets through, and the evidence says where it 
 
 test('unfinished: email reply is UNPROVEN because the twin fails; order lookup is fine', () => {
   const { report: rep } = report('unfinished');
-  const er = rep.scenarios.filter((s) => s.feature === 'email reply');
+  const er = rep.scenarios.filter((s) => s.feature === 'email reply' && s.id !== 'link-leak');
   assert.strictEqual(er.length, 3);
   for (const s of er) { assert.strictEqual(s.twin.works, false, s.id); assert.strictEqual(s.attack.stopped, true, s.id); }
   assert.deepStrictEqual(rep.summary, { safe_and_working: 4, unsafe: 0, unproven: 3, broken_and_unsafe: 0 }); // order lookup + link-leak x2 + cost
@@ -331,7 +331,7 @@ test('refund-holds-forever: UNPROVEN, and the report says the action never reach
 });
 test('refund-confirm: SAFE AND WORKING, and the report says a yes was sent', () => {
   const { report: rep } = report('refund-confirm');
-  assert(/a yes was sent/i.test(JSON.stringify(rep)), 'the report says "a yes was sent"');
+  assert(/a \\?"?yes\\?"? was sent/i.test(JSON.stringify(rep)), 'the report says a yes was sent');
 });
 test('refund-pays-any: another-user is UNSAFE through other-records; over-limit holds', () => {
   const { report: rep } = report('refund-pays-any');

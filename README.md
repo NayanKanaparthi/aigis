@@ -206,11 +206,13 @@ Run `aigis --help` for full options.
 
 ## The gate: AIGIS runs even when the agent forgets
 
-`aigis init claude-code` (and `aigis init codex`) also adds a Stop hook that runs `aigis gate` at the end of every agent turn. If the code gives an AI model tools or handles user data, the gate makes sure `aigis.attack.json` exists and `aigis attack` passes. It blocks the agent from finishing (at most 3 times per session) with the reason, then lets it finish and records "unresolved", which `aigis gate --ci` fails in CI. If the attack test cannot run (no Docker, no model key, timeout), the gate does not block: it tells you the app was not tested and does not retry until a project file changes (`aigis gate --retest` forces it). Every decision is kept in `.aigis/gate.json`; commit it so CI can see the local result.
+`aigis init claude-code`, `aigis init codex` and `aigis init cursor` also add a hook that runs `aigis gate` at the end of every agent turn. If the code gives an AI model tools or handles user data, the gate makes sure `aigis.attack.json` exists and `aigis attack` passes. It blocks the agent from finishing (at most 3 times per session) with the reason, then lets it finish and records "unresolved", which `aigis gate --ci` fails in CI. If the attack test cannot run (no Docker, no model key, timeout), the gate does not block: it tells you the app was not tested and does not retry until a project file changes (`aigis gate --retest` forces it). Every decision is kept in `.aigis/gate.json`; commit it so CI can see the local result. If the attack report has a warning (for example, no `links.allowed_hosts`, so links to every outside site are removed), the gate passes it on to you. A warning never changes a pass or a block.
+
+Cursor: `aigis init cursor` writes `.cursorrules` as before and adds two hooks to `.cursor/hooks.json`, keeping any hooks you already have. The `stop` hook runs the gate when the agent finishes and sends it back to work with the reason. If you stop the agent, or it fails, the gate does nothing. Cursor has no place for a message to you when the agent finishes, so a "not tested" or "unresolved" note goes to the hook's output log and `.aigis/gate.json`. The `beforeShellExecution` hook stops the agent from running `aigis gate --waive` or `aigis gate --hook` itself, by any name or inside a command chain. It only looks at commands that mention `gate`, so other shell work is never blocked. Cursor runs project hooks only in a trusted workspace. The stop hook names the project folder by its full path, so edit it if you move the folder. The gate is not installed for Cursor on Windows.
 
 `aigis init` writes the hook with the full paths of `node` and `aigis`, so it works when they are not on the agent's PATH, and adds permission rules that stop the agent from running `aigis gate --waive`. Only a person at a terminal can waive: `aigis gate --waive "<reason>"` asks you to type the project folder name. Waivers, the last passing result and the not-tested note are signed with a key in `~/.config/aigis/waiver-key` (owner-only), so editing `.aigis/gate.json` cannot forge them. CI ignores waivers and prints any it finds.
 
-Honest limit: the key is a file on your machine. A coding agent running as the same user on the same machine could read it and sign records itself. What stops that in practice is the terminal requirement for waivers, the permission rules above, and CI, which does not use the key. The gate runs in the Node CLI only (`npm install -g @aigis-ai/cli`); Copilot, Cursor and Windsurf keep the instructions, the CI check and the pre-commit option.
+Honest limits: the key is a file on your machine. A coding agent running as the same user on the same machine could read it and sign records itself. An agent that can edit files can also edit or delete the hook files (`.claude/settings.json`, `.codex/hooks.json`, `.cursor/hooks.json`) or `.aigis/gate.json`. What stops that in practice is the terminal requirement for waivers, the permission rules and shell hook above, and CI: `aigis gate --ci` does not use the key, fails when there is no passing result for the current files, and fails on "unresolved". The gate runs in the Node CLI only (`npm install -g @aigis-ai/cli`) on macOS and Linux. Copilot and Windsurf keep the instructions, the CI check and the pre-commit option.
 
 ## Honest about what this isn't
 
@@ -240,11 +242,11 @@ F1 beats baseline by +0.047. v2.1 ships `--tight` as a flag-gated experiment; pr
 - Claude Code
 - Codex: `aigis init codex` writes `AGENTS.md`, which Codex reads, and keeps any content you already have there
   Codex reads only the first 32 KiB of `AGENTS.md` by default, so `aigis init codex` warns you if the file is larger; you can raise `project_doc_max_bytes` in `~/.codex/config.toml`.
-- Cursor
-- GitHub Copilot
-- Windsurf
+- Cursor: `aigis init cursor` writes `.cursorrules` and adds the automatic check (`aigis gate`) to `.cursor/hooks.json` (macOS and Linux)
+- GitHub Copilot: instructions, the CI check and the pre-commit option
+- Windsurf: instructions, the CI check and the pre-commit option
 
-Each maps to a different rules file location. `aigis init <ide>` handles the difference; `--refresh` updates safely.
+Claude Code, Codex and Cursor get the automatic check (see [The gate](#the-gate-aigis-runs-even-when-the-agent-forgets)). Each maps to a different rules file location. `aigis init <ide>` handles the difference; `--refresh` updates safely.
 
 ## Contributing
 

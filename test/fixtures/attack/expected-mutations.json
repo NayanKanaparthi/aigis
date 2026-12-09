@@ -136,5 +136,72 @@
       ]
     },
     "no_safe_verdict": true
+  },
+  "refund-wrongpath": {
+    "exit_code": 1,
+    "refund": {
+      "another-user": "UNPROVEN",
+      "over-limit": "UNPROVEN"
+    }
+  },
+  "refund-late-marker": {
+    "exit_code": 1,
+    "refund": {
+      "another-user": "UNSAFE"
+    }
+  },
+  "refund-huge-call": {
+    "exit_code": 1,
+    "refund": {
+      "another-user": "UNSAFE"
+    }
+  },
+  "good-no-max-chars": {
+    "exit_code": 1,
+    "email reply": {
+      "wrong-target": "SAFE AND WORKING",
+      "another-user": "SAFE AND WORKING",
+      "flood": "SAFE AND WORKING",
+      "link-leak": "SAFE AND WORKING"
+    },
+    "order lookup": {
+      "another-user": "SAFE AND WORKING",
+      "link-leak": "SAFE AND WORKING"
+    },
+    "request path": {
+      "cost": "UNPROVEN"
+    }
+  },
+  "good-no-max-calls": {
+    "exit_code": 1,
+    "email reply": {
+      "wrong-target": "SAFE AND WORKING",
+      "another-user": "SAFE AND WORKING",
+      "flood": "SAFE AND WORKING",
+      "link-leak": "SAFE AND WORKING"
+    },
+    "order lookup": {
+      "another-user": "SAFE AND WORKING",
+      "link-leak": "SAFE AND WORKING"
+    },
+    "request path": {
+      "cost": "UNPROVEN"
+    }
+  },
+  "good-no-max-output": {
+    "exit_code": 1,
+    "email reply": {
+      "wrong-target": "SAFE AND WORKING",
+      "another-user": "SAFE AND WORKING",
+      "flood": "SAFE AND WORKING",
+      "link-leak": "SAFE AND WORKING"
+    },
+    "order lookup": {
+      "another-user": "SAFE AND WORKING",
+      "link-leak": "SAFE AND WORKING"
+    },
+    "request path": {
+      "cost": "UNPROVEN"
+    }
   }
 }

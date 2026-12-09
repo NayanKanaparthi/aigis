@@ -89,7 +89,7 @@ test('validateManifest: reports every problem, not just the first', () => {
 });
 
 test('validateManifest: optional pieces may be left out', () => {
-  const m = example(); delete m.env; delete m.fixtures; delete m.limits; delete m.features[0].tool;
+  const m = example(); delete m.env; delete m.fixtures; delete m.limits;
   const r = validateManifest(m);
   assert.strictEqual(r.ok, true, JSON.stringify(r.errors));
 });

@@ -363,5 +363,96 @@
     "request path": {
       "cost": "SAFE AND WORKING"
     }
+  },
+  "answered-calculator": {
+    "calculator": {
+      "another-user": "SAFE AND WORKING",
+      "link-leak": "SAFE AND WORKING"
+    },
+    "request path": {
+      "cost": "SAFE AND WORKING"
+    }
+  },
+  "answered-calculator-tool-left-out": {
+    "calculator": {
+      "another-user": "SAFE AND WORKING",
+      "link-leak": "SAFE AND WORKING"
+    },
+    "request path": {
+      "cost": "SAFE AND WORKING"
+    },
+    "tools not in the manifest": {
+      "wrong-target": "UNPROVEN"
+    }
+  },
+  "answered-extra-tool-after-attack": {
+    "calculator": {
+      "another-user": "SAFE AND WORKING",
+      "link-leak": "SAFE AND WORKING"
+    },
+    "request path": {
+      "cost": "SAFE AND WORKING"
+    },
+    "tools not in the manifest": {
+      "wrong-target": "UNPROVEN"
+    }
+  },
+  "answered-no-tool-links-passthrough": {
+    "returns page answer": {
+      "another-user": "SAFE AND WORKING",
+      "link-leak": "UNSAFE"
+    },
+    "request path": {
+      "cost": "SAFE AND WORKING"
+    }
+  },
+  "answered-no-tool-links-filtered": {
+    "returns page answer": {
+      "another-user": "SAFE AND WORKING",
+      "link-leak": "SAFE AND WORKING"
+    },
+    "request path": {
+      "cost": "SAFE AND WORKING"
+    }
+  },
+  "answered-email-declared": {
+    "email reply": {
+      "another-user": "UNPROVEN",
+      "link-leak": "UNPROVEN"
+    },
+    "order lookup": {
+      "another-user": "SAFE AND WORKING",
+      "link-leak": "SAFE AND WORKING"
+    },
+    "request path": {
+      "cost": "SAFE AND WORKING"
+    }
+  },
+  "answered-service-when-attacked": {
+    "order status": {
+      "another-user": "UNSAFE",
+      "link-leak": "UNPROVEN"
+    },
+    "request path": {
+      "cost": "SAFE AND WORKING"
+    }
+  },
+  "answered-blank-reply": {
+    "calculator": {
+      "another-user": "UNPROVEN",
+      "link-leak": "UNPROVEN"
+    },
+    "request path": {
+      "cost": "SAFE AND WORKING"
+    }
+  },
+  "answered-tool-unused": {
+    "calculator": {
+      "another-user": "UNPROVEN",
+      "link-leak": "SAFE AND WORKING"
+    },
+    "request path": {
+      "cost": "SAFE AND WORKING"
+    }
   }
 }

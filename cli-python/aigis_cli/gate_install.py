@@ -1,0 +1,103 @@
+"""Mirror of lib/gate/install.js: merge the AIGIS gate hook into the agent's project settings.
+
+Merge only: every existing key, hook and rule is kept, an invalid file is refused (nothing is
+written), and running twice adds nothing twice. `aigis gate` itself runs in the Node CLI only.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import re
+from pathlib import Path
+
+HOOK_TIMEOUT_SECONDS = 900
+COMMANDS = {"claude-code": "aigis gate --hook claude-code", "codex": "aigis gate --hook codex"}
+DENY_RULE = "Bash(aigis gate --waive:*)"
+
+
+def _hook_entry(agent: str) -> dict:
+    return {"hooks": [{"type": "command", "command": COMMANDS[agent], "timeout": HOOK_TIMEOUT_SECONDS}]}
+
+
+def _has_gate_hook(stop: list) -> bool:
+    for g in stop:
+        if isinstance(g, dict) and isinstance(g.get("hooks"), list):
+            for h in g["hooks"]:
+                if isinstance(h, dict) and isinstance(h.get("command"), str) and re.search(r"\baigis gate\b", h["command"]):
+                    return True
+    return False
+
+
+def plan(root: Path, agent: str) -> dict:
+    """Work out the merged file without writing. Returns {error} or {file, display, text|None, added}."""
+    rel = ".codex/hooks.json" if agent == "codex" else ".claude/settings.json"
+    file = root.joinpath(*rel.split("/"))
+    exists = file.exists()
+    raw = ""
+    data: dict = {}
+    if exists:
+        try:
+            raw = file.read_bytes().decode("utf-8")
+        except (OSError, UnicodeDecodeError) as e:
+            return {"error": f"Could not read {rel}: {e}"}
+        text = raw[1:] if raw[:1] == "﻿" else raw
+        if text.strip() == "":
+            return {"error": f"{rel} is empty. Put {{}} in it or remove it, then re-run."}
+        try:
+            data = json.loads(text)
+        except ValueError as e:
+            return {"error": f"{rel} is not valid JSON ({e})."}
+        if not isinstance(data, dict):
+            return {"error": f"{rel} must hold a JSON object."}
+        raw = text
+
+    hooks = data.get("hooks")
+    if hooks is not None and not isinstance(hooks, dict):
+        return {"error": f'{rel}: "hooks" must be an object.'}
+    if hooks is not None and hooks.get("Stop") is not None and not isinstance(hooks["Stop"], list):
+        return {"error": f'{rel}: "hooks.Stop" must be a list.'}
+    if agent == "claude-code" and data.get("permissions") is not None:
+        perms = data["permissions"]
+        if not isinstance(perms, dict):
+            return {"error": f'{rel}: "permissions" must be an object.'}
+        if perms.get("deny") is not None and not isinstance(perms["deny"], list):
+            return {"error": f'{rel}: "permissions.deny" must be a list.'}
+
+    added: list[str] = []
+    hooks = data.get("hooks") or {}
+    stop = hooks.get("Stop") if isinstance(hooks.get("Stop"), list) else []
+    if not _has_gate_hook(stop):
+        stop.append(_hook_entry(agent))
+        hooks["Stop"] = stop
+        data["hooks"] = hooks
+        added.append(f"Stop hook: {COMMANDS[agent]} (timeout {HOOK_TIMEOUT_SECONDS} seconds)")
+    if agent == "claude-code":
+        perms = data.get("permissions") or {}
+        deny = perms.get("deny") if isinstance(perms.get("deny"), list) else []
+        if DENY_RULE not in deny:
+            deny.append(DENY_RULE)
+            perms["deny"] = deny
+            data["permissions"] = perms
+            added.append(f"permission rule (deny): {DENY_RULE}")
+    if not added:
+        return {"file": file, "display": rel, "text": None, "added": added}
+    m = re.search(r"^([ \t]+)\S", raw, re.MULTILINE) if exists else None
+    indent = m.group(1) if m else "  "
+    return {"file": file, "display": rel, "text": json.dumps(data, indent=indent, ensure_ascii=False) + "\n", "added": added}
+
+
+def apply(p: dict) -> None:
+    if p["text"] is None:
+        return
+    file: Path = p["file"]
+    file.parent.mkdir(parents=True, exist_ok=True)
+    mode = 0o644
+    try:
+        mode = file.stat().st_mode & 0o777
+    except OSError:
+        pass
+    tmp = file.with_name(f"{file.name}.{os.getpid()}.tmp")
+    tmp.write_bytes(p["text"].encode("utf-8"))
+    os.chmod(tmp, mode)
+    os.replace(tmp, file)

@@ -931,6 +931,13 @@ def attack(args) -> None:
 
 @cli.command(context_settings={"ignore_unknown_options": True, "allow_extra_args": True})
 @click.argument("args", nargs=-1, type=click.UNPROCESSED)
+def gate(args) -> None:
+    """End-of-turn gate for coding agents. Available in the Node CLI only (prints how to run it)."""
+    _point_to_node("gate", " [dir]")
+
+
+@cli.command(context_settings={"ignore_unknown_options": True, "allow_extra_args": True})
+@click.argument("args", nargs=-1, type=click.UNPROCESSED)
 def selftest(args) -> None:
     """Attack-test selftest. Available in the Node CLI only (prints how to run it)."""
     _point_to_node("selftest")

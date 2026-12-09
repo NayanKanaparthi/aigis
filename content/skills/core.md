@@ -15,7 +15,7 @@ When building a new AI/LLM feature, or auditing one. Do this BEFORE writing the 
 
 ## The workflow (build a new feature)
 
-1. **Classify.** `aigis classify --traits <comma-separated> --json` (or `aigis classify "<natural language description>"`). Returns the risk tier + the list of pattern areas relevant to your system.
+1. **Classify.** Run `aigis classify --scan .` first and add the traits it finds. Then `aigis classify --traits <comma-separated> --json` (or `aigis classify "<natural language description>"`). Returns the risk tier + the list of pattern areas relevant to your system.
 2. **Pick a workflow.** Read the suggested workflow at the bottom of classify output and run `aigis workflow <type>` (e.g. `aigis workflow fastapi-llm`). The workflow tells you which file each pattern lives in for your stack — so the wiring is consistent.
 3. **For each recommended area, one at a time:**
    - `aigis get <area-id>` — fetch the procedure
@@ -24,6 +24,7 @@ When building a new AI/LLM feature, or auditing one. Do this BEFORE writing the 
 4. **Generate compliance docs** when all areas pass: `aigis template <id>` for each template the classify output named.
 5. **Threat model.** Follow "Threat modeling (MITRE ATLAS)" below.
 6. **Attack test.** If the app lets the model call tools or read user data, write `aigis.attack.json` (format: `aigis attack --example`), facts only, then run `aigis attack`. Done only at exit 0. UNSAFE or UNPROVEN means not done: fix the app, run again. Never change the manifest, its limits or a test to get a pass.
+   `aigis gate` runs this test automatically when your turn ends; a failure blocks you from finishing.
 
 ## The workflow (audit an existing project)
 

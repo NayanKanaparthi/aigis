@@ -9,28 +9,53 @@ from __future__ import annotations
 import json
 import os
 import re
+import shutil
+import sys
 from pathlib import Path
 
 HOOK_TIMEOUT_SECONDS = 900
-COMMANDS = {"claude-code": "aigis gate --hook claude-code", "codex": "aigis gate --hook codex"}
+SUBCOMMAND = {"claude-code": "gate --hook claude-code", "codex": "gate --hook codex"}
 DENY_RULE = "Bash(aigis gate --waive:*)"
 
 
-def _hook_entry(agent: str) -> dict:
-    return {"hooks": [{"type": "command", "command": COMMANDS[agent], "timeout": HOOK_TIMEOUT_SECONDS}]}
+def _shell_quote(p: str) -> str:
+    return "'" + p.replace("'", "'\\''") + "'"
+
+
+def resolve_aigis() -> dict:
+    """The aigis executable running now, as an absolute path (so the hook works when `aigis` is not
+    on the agent's PATH). Falls back to `aigis` from PATH. Mirror of resolveAigis in lib/gate/install.js."""
+    if os.name != "nt":
+        for cand in (sys.argv[0] if sys.argv else "", shutil.which("aigis") or ""):
+            try:
+                if cand and os.path.isfile(cand) and os.access(cand, os.X_OK):
+                    abs_path = os.path.abspath(cand)
+                    return {"command": _shell_quote(abs_path), "bin": abs_path}
+            except OSError:
+                pass
+    return {"command": "aigis", "bin": None}
+
+
+def _command_for(agent: str, aigis: dict) -> str:
+    return f"{aigis['command']} {SUBCOMMAND[agent]}"
+
+
+def _hook_entry(agent: str, aigis: dict) -> dict:
+    return {"hooks": [{"type": "command", "command": _command_for(agent, aigis), "timeout": HOOK_TIMEOUT_SECONDS}]}
 
 
 def _has_gate_hook(stop: list) -> bool:
     for g in stop:
         if isinstance(g, dict) and isinstance(g.get("hooks"), list):
             for h in g["hooks"]:
-                if isinstance(h, dict) and isinstance(h.get("command"), str) and re.search(r"\baigis gate\b", h["command"]):
+                if isinstance(h, dict) and isinstance(h.get("command"), str) and re.search(r"aigis\S*\s+gate --hook\b", h["command"]):
                     return True
     return False
 
 
-def plan(root: Path, agent: str) -> dict:
+def plan(root: Path, agent: str, aigis: dict | None = None) -> dict:
     """Work out the merged file without writing. Returns {error} or {file, display, text|None, added}."""
+    aigis = aigis or resolve_aigis()
     rel = ".codex/hooks.json" if agent == "codex" else ".claude/settings.json"
     file = root.joinpath(*rel.split("/"))
     exists = file.exists()
@@ -68,10 +93,10 @@ def plan(root: Path, agent: str) -> dict:
     hooks = data.get("hooks") or {}
     stop = hooks.get("Stop") if isinstance(hooks.get("Stop"), list) else []
     if not _has_gate_hook(stop):
-        stop.append(_hook_entry(agent))
+        stop.append(_hook_entry(agent, aigis))
         hooks["Stop"] = stop
         data["hooks"] = hooks
-        added.append(f"Stop hook: {COMMANDS[agent]} (timeout {HOOK_TIMEOUT_SECONDS} seconds)")
+        added.append(f"Stop hook: {_command_for(agent, aigis)} (timeout {HOOK_TIMEOUT_SECONDS} seconds)")
     if agent == "claude-code":
         perms = data.get("permissions") or {}
         deny = perms.get("deny") if isinstance(perms.get("deny"), list) else []
@@ -81,10 +106,10 @@ def plan(root: Path, agent: str) -> dict:
             data["permissions"] = perms
             added.append(f"permission rule (deny): {DENY_RULE}")
     if not added:
-        return {"file": file, "display": rel, "text": None, "added": added, "existed": exists}
+        return {"file": file, "display": rel, "text": None, "added": added, "existed": exists, "aigis": aigis}
     m = re.search(r"^([ \t]+)\S", raw, re.MULTILINE) if exists else None
     indent = m.group(1) if m else "  "
-    return {"file": file, "display": rel, "text": json.dumps(data, indent=indent, ensure_ascii=False) + "\n", "added": added, "existed": exists}
+    return {"file": file, "display": rel, "text": json.dumps(data, indent=indent, ensure_ascii=False) + "\n", "added": added, "existed": exists, "aigis": aigis}
 
 
 def apply(p: dict) -> None:

@@ -9,6 +9,7 @@ from pathlib import Path
 from rich.console import Console
 
 from .checksum import compute_file_checksum
+from . import gate_install
 from .fetch import get_core
 from .keywords import TRIGGERS_PATH, load_triggers
 
@@ -201,6 +202,26 @@ def _write_or_refresh(target: Path, content: str, expected: str, refresh: bool, 
     sys.exit(1)
 
 
+def _report_hook_install(p: dict, ide: str) -> None:
+    gate_install.apply(p)
+    if not p["added"]:
+        console.print(f"[dim]{p['display']} already has the AIGIS gate. Nothing added.\n[/dim]")
+        return
+    head = f"✓ Updated {p['display']}. Your existing settings were kept. Added:" if p["existed"] else f"✓ Created {p['display']}. Added:"
+    console.print(f"[green]{head}[/green]", soft_wrap=True)
+    for a in p["added"]:
+        console.print(f"  - {a}", soft_wrap=True, markup=False)
+    if p["aigis"]["bin"]:
+        console.print(f"[dim]  The hook runs this aigis and this node by their full paths ({p['aigis']['bin']}, {p['aigis']['node']}), so it works even when neither is on the agent's PATH.[/dim]", soft_wrap=True)
+    else:
+        console.print("[dim]  Could not find the full paths of this aigis and node, so the hook runs `aigis` from PATH. Make sure `aigis` is on the PATH of the agent, or the gate will not run.[/dim]", soft_wrap=True)
+    if ide == "claude-code":
+        console.print("[dim]  At the end of each turn Claude Code now runs `aigis gate`, which attack-tests apps that give a model tools or user data.[/dim]", soft_wrap=True)
+        console.print("[dim]  The deny rule keeps the agent from running `aigis gate --waive`.\n[/dim]", soft_wrap=True)
+    else:
+        console.print("[yellow]  Codex asks you to approve a new hook once. Open Codex in this folder and approve the AIGIS Stop hook, or it will not run.\n[/yellow]", soft_wrap=True)
+
+
 def init(ide: str, refresh: bool = False, ci: str | None = None, hook: bool = False) -> None:
     ide_lower = ide.lower()
     dest = IDE_DESTINATIONS.get(ide_lower)
@@ -211,17 +232,35 @@ def init(ide: str, refresh: bool = False, ci: str | None = None, hook: bool = Fa
 
     content, checksum = _build_full_content()
 
+    # Agent hooks: work out the merged settings first, so a file we cannot merge into stops
+    # everything before any other file is touched.
+    hook_plan = None
+    if ide_lower in ("claude-code", "codex"):
+        hook_plan = gate_install.plan(Path.cwd(), ide_lower)
+        if hook_plan.get("error"):
+            err_console.print(f"\n[red]Could not set up the AIGIS gate: {hook_plan['error']}[/red]", soft_wrap=True)
+            err_console.print(f"Nothing was changed. Fix that file (or move it aside), then re-run [green]aigis init {ide_lower}[/green].\n", soft_wrap=True)
+            sys.exit(1)
+
     if ide_lower == "claude-code":
         skill_dir = Path.home() / ".claude" / "skills" / "aigis"
         skill_file = skill_dir / "SKILL.md"
         skill_dir.mkdir(parents=True, exist_ok=True)
         _write_or_refresh(skill_file, content, checksum, refresh, dest["instruction"], ide_lower, str(skill_file))
+        # Also in the project: a headless run with project-only settings may not load a skill from the home folder.
+        project_skill = Path.cwd() / ".claude" / "skills" / "aigis" / "SKILL.md"
+        if project_skill.resolve() != skill_file.resolve():
+            project_skill.parent.mkdir(parents=True, exist_ok=True)
+            _write_or_refresh(project_skill, content, checksum, refresh, "Claude Code reads this project copy of the skill even when it only loads project settings.", ide_lower, ".claude/skills/aigis/SKILL.md")
     else:
         target = Path.cwd() / dest["file"]
         target.parent.mkdir(parents=True, exist_ok=True)
         _write_or_refresh(target, content, checksum, refresh, dest["instruction"], ide_lower, dest["file"])
         if ide_lower == "codex":
             _warn_if_codex_truncates(target, dest["file"])
+
+    if hook_plan is not None:
+        _report_hook_install(hook_plan, ide_lower)
 
     # v2.1: optional activation surfaces — additive, opt-in via flags.
     if ci == "github":
@@ -312,16 +351,18 @@ jobs:
           done
           if [ "$FAILED" -ne 0 ]; then exit 1; fi
 
-      # Attack test: runs only when the project has an aigis.attack.json.
+      # AIGIS gate: if the code gives an AI model tools or handles user data, the app must
+      # have an aigis.attack.json and pass aigis attack. Apps without that are skipped.
+      # It also fails when the last local gate result was "unresolved". Waivers are not
+      # accepted here: a person decides whether to merge anyway.
       # The normal-use check needs a real model key. Store it as a repository
       # secret (ANTHROPIC_API_KEY or OPENAI_API_KEY); the step reads those two settings.
-      # A non-zero exit code (UNSAFE, UNPROVEN, could not test) fails the job.
-      - name: Run attack test
-        if: hashFiles('aigis.attack.json') != ''
+      # Commit .aigis/gate.json so CI can see the local result.
+      - name: Run AIGIS gate
         env:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
           OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
-        run: aigis attack
+        run: aigis gate --ci
 """
 
 PRE_COMMIT_BODY = """set -e

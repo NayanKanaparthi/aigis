@@ -931,6 +931,18 @@ def attack(args) -> None:
 
 @cli.command(context_settings={"ignore_unknown_options": True, "allow_extra_args": True})
 @click.argument("args", nargs=-1, type=click.UNPROCESSED)
+def gate(args) -> None:
+    """End-of-turn gate for coding agents. Available in the Node CLI only (prints how to run it)."""
+    if "--hook" in args:
+        # Called by an agent's Stop hook: never exit 2 (the agent would treat it as a block). Say so and let it finish.
+        click.echo(_ATTACK_POINTER.format(name="gate", rest=" [dir]"), err=True)
+        click.echo(json.dumps({"systemMessage": "AIGIS: the gate did not run because this aigis is the Python one, and `aigis gate` runs only in the Node CLI (npm install -g @aigis-ai/cli). Nothing was checked this turn."}))
+        sys.exit(0)
+    _point_to_node("gate", " [dir]")
+
+
+@cli.command(context_settings={"ignore_unknown_options": True, "allow_extra_args": True})
+@click.argument("args", nargs=-1, type=click.UNPROCESSED)
 def selftest(args) -> None:
     """Attack-test selftest. Available in the Node CLI only (prints how to run it)."""
     _point_to_node("selftest")

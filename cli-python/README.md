@@ -173,6 +173,14 @@ aigis template <id>                          # compliance documentation template
 
 Run `aigis --help` for full options.
 
+## The gate: AIGIS runs even when the agent forgets
+
+`aigis init claude-code` (and `aigis init codex`) also adds a Stop hook that runs `aigis gate` at the end of every agent turn. If the code gives an AI model tools or handles user data, the gate makes sure `aigis.attack.json` exists and `aigis attack` passes. It blocks the agent from finishing (at most 3 times per session) with the reason, then lets it finish and records "unresolved", which `aigis gate --ci` fails in CI. If the attack test cannot run (no Docker, no model key, timeout), the gate does not block: it tells you the app was not tested and does not retry until a project file changes (`aigis gate --retest` forces it). Every decision is kept in `.aigis/gate.json`; commit it so CI can see the local result.
+
+`aigis init` writes the hook with the full paths of `node` and `aigis`, so it works when they are not on the agent's PATH, and adds permission rules that stop the agent from running `aigis gate --waive`. Only a person at a terminal can waive: `aigis gate --waive "<reason>"` asks you to type the project folder name. Waivers, the last passing result and the not-tested note are signed with a key in `~/.config/aigis/waiver-key` (owner-only), so editing `.aigis/gate.json` cannot forge them. CI ignores waivers and prints any it finds.
+
+Honest limit: the key is a file on your machine. A coding agent running as the same user on the same machine could read it and sign records itself. What stops that in practice is the terminal requirement for waivers, the permission rules above, and CI, which does not use the key. The gate runs in the Node CLI only (`npm install -g @aigis-ai/cli`); Copilot, Cursor and Windsurf keep the instructions, the CI check and the pre-commit option.
+
 ## Honest about what this isn't
 
 - **Not a certification.** EU AI Act conformity assessment requires a notified body. `aigis report` is preparation material; it does not certify.

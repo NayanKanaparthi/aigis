@@ -985,7 +985,7 @@ program
   .command('gate')
   .description("Run the AIGIS checks at the end of a coding agent's turn (called by the agent's Stop hook). Prints exactly one JSON object.")
   .argument('[dir]', 'Project folder (default: found from the hook input)')
-  .option('--hook <agent>', 'Called by an agent hook: claude-code or codex. Reads the hook JSON on stdin.')
+  .option('--hook <agent>', 'Called by an agent hook: claude-code, codex, cursor (stop hook) or cursor-shell (Cursor shell guard). Reads the hook JSON on stdin.')
   .option('--ci', 'CI mode: fail (exit 1) when an app with AI tools or user data is not attack-tested and passing. Waivers are not accepted.')
   .option('--retest', 'Run the attack test again even if these exact files could not be tested last time')
   .option('--waive <reason>', 'Owner override for the current files. Interactive terminal only; asks you to type the project folder name.')

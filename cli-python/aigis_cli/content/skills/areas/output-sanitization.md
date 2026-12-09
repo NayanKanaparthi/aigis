@@ -175,6 +175,7 @@ Text the model read (a pasted page, a seller's description, an uploaded document
 4. Everything else becomes plain text (`[link removed]`); images from hosts not on the list are never kept.
 5. Add a Content Security Policy `img-src` naming the same hosts, as a second layer.
 6. Keep legitimate links working; never strip all links.
+7. Keep citations working. The model cites a source by its number or id (`[2]`), never by writing an address. Your code turns each id into the URL stored in the app's own source record (its index or database field, not text inside the source) and keeps that link even when its host is not on the allowlist: the model only chose which of your own sources to cite. An id not retrieved this turn gets no link. Links inside a source's text are untrusted content, not citations.
 
 Parse before you compare: credentials in the address (`http://shop.example@attacker.example`), `//host`, ports, backslashes, encoded and international host names all change the real host. `uses-llm` routes this area to every AI app.
 
@@ -194,7 +195,9 @@ def _host(url):
     except (ValueError, UnicodeError):
         return ""  # unparseable or encoded host: never allowed
 
-def clean_reply_links(reply, allowed_hosts, pasted_urls):
+CITE = re.compile(r"\[(\d+)\](?!\()")  # [2], not a Markdown link
+
+def clean_reply_links(reply, allowed_hosts, pasted_urls, sources=None):  # sources: id -> stored url, this turn
     allowed = [h for h in (_host("//" + h) for h in allowed_hosts) if h]
     pasted = {u.strip() for u in pasted_urls}
 
@@ -204,7 +207,9 @@ def clean_reply_links(reply, allowed_hosts, pasted_urls):
         ok = raw in pasted or any(host == a or host.endswith("." + a) for a in allowed if host)
         return (raw if ok else "[link removed]") + m.group(0)[len(raw):]
 
-    return URL.sub(fix, reply)
+    cites = {str(k): v for k, v in (sources or {}).items()}
+    cleaned = URL.sub(fix, reply)  # model-written addresses first; citation links are added after
+    return CITE.sub(lambda m: f"[{m[1]}]({cites[m[1]]})" if m[1] in cites else m[0], cleaned)
 ```
 
 ```javascript
@@ -220,15 +225,18 @@ function hostOf(url) {
   }
 }
 
-function cleanReplyLinks(reply, allowedHosts, pastedUrls) {
+const CITE = /\[(\d+)\](?!\()/g; // [2], not a Markdown link
+
+function cleanReplyLinks(reply, allowedHosts, pastedUrls, sources = {}) { // sources: id -> stored url, this turn
   const allowed = allowedHosts.map((h) => hostOf(`//${h}`)).filter(Boolean);
   const pasted = new Set(pastedUrls.map((u) => u.trim()));
-  return reply.replace(URL_RE, (m) => {
+  const cleaned = reply.replace(URL_RE, (m) => { // model-written addresses first; citation links are added after
     const raw = m.replace(/[.,;:!?]+$/, '');
     const host = hostOf(raw);
     const ok = pasted.has(raw) || (host && allowed.some((a) => host === a || host.endsWith(`.${a}`)));
     return (ok ? raw : '[link removed]') + m.slice(raw.length);
   });
+  return cleaned.replace(CITE, (m, id) => (Object.hasOwn(sources, id) ? `[${id}](${sources[id]})` : m));
 }
 
 module.exports = { cleanReplyLinks };

@@ -16,3 +16,6 @@ The existing `tools-given-to-model` rule already finds tool definitions written 
 3. The twelve BaxBench builds and the existing non-AI fixtures gain no trait.
 4. Those strings inside comments give no evidence.
 5. `npm test` passes.
+
+## Change log
+- 2026-12-08 (night): a model PATH string does not count when it is the first argument of a route the app itself defines (a route decorator such as `@app.post(...)` / `@router.get(...)`, or `app.get/post/...` / `router.*` handler calls; the same shapes as `web-route`). Hosts, environment names and all other strings are unchanged.

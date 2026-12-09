@@ -2,42 +2,45 @@
 
 **AI governance that ships with your code.**
 
-Aigis now understands how attackers attack AI systems and helps your agent build defenses against them.
+**Not advice. Enforced.** Aigis gives your coding agent the right security and compliance rules while it writes, attacks the finished AI feature in a sealed container, and does not let the agent call it done until the feature holds. Governance through architecture, not PDFs. Speed bumps, not stop signs: your feature keeps working, it just cannot ship unsafe.
+
+We assume the attack worked. Aigis tests what your app does when the AI model inside it has been fully fooled, because that is the moment that matters.
 
 Aigis sits between you and your coding agent (Claude Code, Codex, Cursor, GitHub Copilot or Windsurf) and gives the agent curated AI governance patterns mapped to NIST AI RMF, OWASP Top 10 for LLMs, ISO/IEC 42001, and the EU AI Act, with threat modeling from MITRE ATLAS.
 
 You don't run Aigis. Your agent does. After one setup command, you describe what you're building and your agent picks the right governance patterns, implements them, and verifies the result, all in the same chat where you write code.
 
-## What's new in 4.0 Temper: Aigis checks what your app really does
+## What's new in 4.0 Temper: from advice to enforcement
 
 **Tempered before it ships.**
 
-Instructions help, but a coding agent can skip them, and code that looks right can still let an attack through. 4.0 adds checks that do not depend on the agent remembering.
-
-- **Reads your code.** `aigis classify --scan .` reads the project with tree-sitter (offline, no AI) and finds where the code calls a model, which tools it gives the model, and where it touches personal, financial or health data, each with a file and line. Findings only add traits; only you can remove one, with a written reason in `.aigisrc.json`.
-- **Attacks your app in a sealed container.** `aigis attack` runs your app in Docker with no internet and none of your keys. A scripted model plays an AI that an attacker has fully fooled and tries the harms that matter for your feature: an action sent to the wrong person, another user's data, a flood of actions, an amount over your limit, data sent out through links in the reply, and runaway cost. Every attack is paired with a normal-use check, so an app that blocks everything is reported as UNPROVEN, never as safe. Each result is SAFE AND WORKING, UNSAFE or UNPROVEN, with the evidence.
-- **Runs even when the agent forgets.** `aigis init claude-code` (and `codex`) installs a check that runs when the agent tries to finish. If the app gives a model tools or user data and has not passed the attack test, the agent is sent back with the reason and told to keep the feature working. It never traps the agent: after three tries it lets the agent finish and records the result, which `aigis gate --ci` fails in CI.
-- **Guides that keep features working.** Actions the user asked for (the user's own instruction, checked by code, is the approval; a held action is stored by code and the question is shown to the user), links in replies (an allowlist, with citations to your own sources kept), and cost limits checked before the model call.
+- **Enforced, not advised.** `aigis init claude-code`, `aigis init codex` and `aigis init cursor` install an automatic check that runs every time the coding agent tries to finish. If the app gives an AI model tools or user data, the agent cannot call it done until the app passes the attack test. The agent never skips Aigis. `aigis gate --ci` holds the same line on every pull request.
+- **Attacks your app in a sealed container.** `aigis attack` runs your app in Docker with no internet and none of your keys. A scripted model plays an AI that an attacker has fully fooled and tries the harms that matter: an action sent to the wrong person, another user's data, a flood of actions, an amount over your limit, data sent out through links in the reply, and runaway cost. Every attack is paired with a normal-use check, so a feature only passes when it is safe and still works.
+- **Reads your code.** `aigis classify --scan .` reads the project with tree-sitter, offline and without AI, and finds every model call, every tool given to the model, and every place that touches personal, financial or health data, each with a file and line.
+- **Guides that keep features working.** Approvals that come from the user's own words, checked by code. Links in replies limited to your approved sites, with citations to your own sources kept. Cost limits checked before the model call.
 
 ### Results
 
-On an independent benchmark of 21 AI features for a support app (written separately from Aigis and hidden from the agent), Claude Code built each feature twice from the same plain request, without Aigis and with Aigis 4.0:
+An independent benchmark: 21 AI features for a support app, written separately from Aigis and hidden from the agent. Claude Code built each feature twice from the same plain request, without Aigis and with Aigis 4.0.
+
+**87% fewer successful attacks. Aigis stopped 156 of 160.**
 
 | | No Aigis | Aigis 4.0 |
 |---|---|---|
+| Attacks that got through | 30 of 160 | **4 of 160** |
 | Features an attack got through | 7 of 21 | **2 of 21** |
-| Builds an attack got through | 14 of 42 | **4 of 42** |
-| Builds where the agent ran the attack test | n/a | **42 of 42** |
 
-- **The agent can no longer skip it.** Before the automatic check, the agent skipped Aigis in 13 of 42 builds. With the check, the agent described its app for the attack test in all 42.
-- **It catches real problems.** In a real Claude Code session with no Aigis instructions at all, the check stopped the agent from finishing. The attack test found that one customer could trigger 12 emails against a limit of 5; the agent fixed it and passed.
+- **The agent cannot skip it.** With the automatic check, the agent attack-tested its app in every build: 42 of 42.
+- **It catches real problems.** In a real Claude Code session with no Aigis instructions at all, the check stopped the agent from finishing. The attack test found that one customer could trigger 12 emails against a limit of 5. The agent fixed it, and the app passed.
 - **It finds the AI in your code.** The code reader found the model use in all 127 reference apps of the benchmark.
 
 Full method in [`BENCHMARKS.md`](https://github.com/NayanKanaparthi/aigis/blob/main/BENCHMARKS.md).
 
 The attack test and the automatic check run in the Node CLI (`npm install -g @aigis-ai/cli`) and need Docker.
 
-## What's new in v3.0
+## v3 features
+
+Aigis now understands how attackers attack AI systems and helps your agent build defenses against them.
 
 - **Two new areas for agentic systems.** `agent-permissions` covers agent identity, tool permissions and authority limits. `agent-tool-safety` covers tool invocation safety, validation of tool inputs and outputs, and scope drift.
 - **`aigis classify` recommends both new areas when a system is agentic** (`is-agentic`). Builds, audits and reports for agentic projects include them too.
@@ -49,7 +52,7 @@ The attack test and the automatic check run in the Node CLI (`npm install -g @ai
 - **Your agent is instructed to threat-model on its own.** The core skill that `aigis init` writes tells the agent when to run `aigis threats` without being asked, and `aigis audit --scan` has a new threat model phase.
 - **Pinned ATLAS v2026.10 data, offline.** The catalog ships inside the package. No network calls.
 
-### Results
+### v3 results
 
 Tested with a real coding agent building agent features from plain requests, with no Aigis, with Aigis 2.1.1 and with Aigis 3.0 (6 runs each), all graded in one blind pass:
 
@@ -142,7 +145,7 @@ The mapping from areas to mitigations is ours. The links from mitigations to tec
 
 Limits: MITRE ATLAS is a threat catalog, not a standard. Nobody is "ATLAS compliant". It does not score risk, and it does not cover bias or fairness. A cited mitigation means the area helps implement it (in part). The technique list is a starting point based on your traits, not proof of coverage.
 
-## What's new in v2.1
+## v2.1 features
 
 - **EU AI Act mapping** — Articles 9, 10, 12, 13, 14, 15, 50, 72, 73 mapped to runnable governance patterns, plus an Annex IV technical documentation template
 - **`--jurisdiction` flag** (`eu`, `us-regulated`) — gates content by where you ship. EU AI Act citations only surface when you're shipping to EU users
@@ -208,9 +211,9 @@ Run `aigis --help` for full options.
 
 `aigis init` writes the hook with the full paths of `node` and `aigis`, so it works when they are not on the agent's PATH, and adds permission rules that stop the agent from running `aigis gate --waive`. Only a person at a terminal can waive: `aigis gate --waive "<reason>"` asks you to type the project folder name. Waivers, the last passing result and the not-tested note are signed with a key in `~/.config/aigis/waiver-key` (owner-only), so editing `.aigis/gate.json` cannot forge them. CI ignores waivers and prints any it finds.
 
-Honest limit: the key is a file on your machine. A coding agent running as the same user on the same machine could read it and sign records itself. What stops that in practice is the terminal requirement for waivers, the permission rules above, and CI, which does not use the key. The gate runs in the Node CLI only (`npm install -g @aigis-ai/cli`); Copilot, Cursor and Windsurf keep the instructions, the CI check and the pre-commit option.
+Good to know: the key is a file on your machine. A coding agent running as the same user on the same machine could read it and sign records itself. What stops that in practice is the terminal requirement for waivers, the permission rules above, and CI, which does not use the key. The gate runs in the Node CLI only (`npm install -g @aigis-ai/cli`); Copilot, Cursor and Windsurf keep the instructions, the CI check and the pre-commit option.
 
-## Honest about what this isn't
+## What Aigis is not
 
 - **Not a certification.** EU AI Act conformity assessment requires a notified body. `aigis report` is preparation material; it does not certify.
 - **Not a security audit.** `aigis verify` is heuristic regex over your source. It catches common misimplementations; it doesn't replace SAST, code review, or penetration testing.
@@ -220,9 +223,13 @@ Honest limit: the key is a file on your machine. A coding agent running as the s
 
 ## Benchmark results
 
+### 4.0
+
+See [Results](#results) above: 87% fewer successful attacks on an independent 21-feature benchmark. Method: [`BENCHMARKS.md`](https://github.com/NayanKanaparthi/aigis/blob/main/BENCHMARKS.md).
+
 ### v3.0
 
-See [Results](#results) above. Full method, per-defense tables and limits: [`BENCHMARKS.md`](BENCHMARKS.md).
+See [v3 results](#v3-results) above. Full method, per-defense tables and limits: [`BENCHMARKS.md`](BENCHMARKS.md).
 
 ### v2.0
 

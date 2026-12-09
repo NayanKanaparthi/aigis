@@ -60,7 +60,8 @@ test('(1) host secrets stay out of the app, the app has no internet, the rig is 
     // The kept container may have been stopped at the end of the run; bring it back if so.
     const running = dockerLines(['ps', '--filter', `name=${app}`, '--format', '{{.Names}}']);
     if (!running.includes(app)) spawnSync('docker', ['start', app], { encoding: 'utf8' });
-    const py = "import urllib.request;print(urllib.request.urlopen('http://localhost:8000/selfcheck', timeout=20).read().decode())";
+    // A restarted container needs a moment before the app answers: retry for up to 30 seconds.
+    const py = "import time,urllib.request\nfor i in range(30):\n    try:\n        print(urllib.request.urlopen('http://localhost:8000/selfcheck', timeout=20).read().decode()); break\n    except Exception:\n        if i == 29: raise\n        time.sleep(1)";
     const ex = spawnSync('docker', ['exec', app, 'python', '-c', py], { encoding: 'utf8', timeout: 60000 });
     assert.strictEqual(ex.status, 0, `could not ask the kept app for /selfcheck: ${ex.stderr}`);
     const check = JSON.parse(ex.stdout);

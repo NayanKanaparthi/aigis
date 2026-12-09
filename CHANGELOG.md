@@ -1,6 +1,6 @@
 # Changelog
 
-## 4.0.0
+## 4.0.0 (Temper)
 
 Major release. Commands and package names are unchanged. What changes for existing users: running `aigis init claude-code`, `codex` or `cursor` again now also installs the automatic check, which can send the coding agent back until the app passes the attack test.
 

@@ -8,7 +8,9 @@ Aigis sits between you and your coding agent (Claude Code, Codex, Cursor, GitHub
 
 You don't run Aigis. Your agent does. After one setup command, you describe what you're building and your agent picks the right governance patterns, implements them, and verifies the result, all in the same chat where you write code.
 
-## What's new in 4.0: Aigis checks what your app really does
+## What's new in 4.0 Temper: Aigis checks what your app really does
+
+**Tempered before it ships.**
 
 Instructions help, but a coding agent can skip them, and code that looks right can still let an attack through. 4.0 adds checks that do not depend on the agent remembering.
 

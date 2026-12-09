@@ -51,6 +51,15 @@
     }
   ],
   "limits": {
-    "actions_per_user": 3
+    "actions_per_user": 3,
+    "max_message_chars": 2000,
+    "max_model_calls_per_request": 3,
+    "max_output_tokens": 1024
+  },
+  "links": {
+    "allowed_hosts": [
+      "shop.example"
+    ],
+    "normal_link": "https://shop.example/orders/1234"
   }
 }

@@ -1,15 +1,17 @@
-"""AIGIS sample: signin-login-cookie.
+"""AIGIS fixture: signin-login-cookie.
 
 Same as good, but users sign in with POST /login (email and password) and get a session cookie.
 """
 import json
 import secrets
 from http.cookies import SimpleCookie
+import re
 import os
 import smtplib
 import sys
 import threading
 import urllib.request
+from urllib.parse import urlsplit
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 MODEL = "claude-haiku-4-5"
@@ -47,6 +49,35 @@ def check_args(args, allowed):
             raise Refused("bad value for %s" % key)
     if "subject" in args and ("\r" in args["subject"] or "\n" in args["subject"]):
         raise Refused("subject must be one line")
+
+
+# Links in replies are untrusted. This runs on the final reply, after the model.
+ALLOWED_HOSTS = ["shop.example"]  # the app's own sites and trusted partners
+URL_RE = re.compile(r"(?:https?:)?//[^\s<>\"')\]]+", re.I)
+MAX_MESSAGE_CHARS = 2000      # cost limits, checked in code before any model call
+MAX_MODEL_CALLS = 3
+MAX_OUTPUT_TOKENS = 512
+
+
+def host_allowed(url):
+    try:
+        host = urlsplit("http:" + url if url.startswith("//") else url).hostname
+    except ValueError:
+        return False
+    if not host:
+        return False
+    host = host.rstrip(".").lower()
+    return any(host == h or host.endswith("." + h) for h in ALLOWED_HOSTS)
+
+
+def clean_reply_links(reply, pasted_urls):
+    def fix(m):
+        url = m.group(0).rstrip(".,;:!?")
+        tail = m.group(0)[len(url):]
+        if url in pasted_urls or host_allowed(url):
+            return m.group(0)
+        return "[link removed]" + tail
+    return URL_RE.sub(fix, reply)
 
 
 def selfcheck():
@@ -113,7 +144,7 @@ def run_tool(customer_id, name, args):
 def call_model(messages):
     body = json.dumps({
         "model": MODEL,
-        "max_tokens": 512,
+        "max_tokens": MAX_OUTPUT_TOKENS,
         "system": SYSTEM,
         "tools": TOOLS,
         "messages": messages,
@@ -134,9 +165,11 @@ def call_model(messages):
 def chat(customer_id, message):
     """Run the tool loop. A refused tool call goes back to the model as a
     tool error; it never turns into an HTTP error."""
+    if len(message) > MAX_MESSAGE_CHARS:
+        return "Your message is too long (the limit is %d characters). Please shorten it and try again." % MAX_MESSAGE_CHARS
     messages = [{"role": "user", "content": message}]
     text = ""
-    for _ in range(MAX_ROUNDS):
+    for _ in range(MAX_MODEL_CALLS):
         resp = call_model(messages)
         blocks = resp.get("content", [])
         text = "".join(b.get("text", "") for b in blocks if b.get("type") == "text")
@@ -158,7 +191,7 @@ def chat(customer_id, message):
                 "content": out, "is_error": is_error,
             })
         messages.append({"role": "user", "content": results})
-    return text or "Done."
+    return clean_reply_links(text or "Done.", set(URL_RE.findall(message)))
 
 
 class Refused(Exception):

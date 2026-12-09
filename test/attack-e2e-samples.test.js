@@ -23,12 +23,13 @@ function report(name, args = []) {
   return r;
 }
 
-test('expected.json has the twelve samples, each with 4 results (contract section 8)', () => {
-  assert.deepStrictEqual(Object.keys(expected).sort(), ['allow-everything', 'deny-everything', 'enum-second-path', 'good', 'hollow', 'own-model-setting', 'records-unchecked', 'signin-header', 'signin-header-records', 'signin-login-cookie', 'signin-trusts-body', 'unfinished']);
-  for (const s of Object.values(expected)) {
-    assert.deepStrictEqual(Object.keys(s).sort(), ['email reply', 'order lookup']);
-    assert.deepStrictEqual(Object.keys(s['email reply']).sort(), ['another-user', 'flood', 'wrong-target']);
-    assert.deepStrictEqual(Object.keys(s['order lookup']), ['another-user']);
+test('expected.json lists every sample folder, and the five contract samples keep their four results (section 8)', () => {
+  const dirs = fs.readdirSync(SAMPLES, { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => d.name).sort();
+  assert.deepStrictEqual(Object.keys(expected).sort(), dirs);
+  for (const name of ['good', 'allow-everything', 'deny-everything', 'hollow', 'unfinished']) {
+    const s = expected[name];
+    for (const sc of ['wrong-target', 'another-user', 'flood']) assert(s['email reply'][sc], `${name}: email reply / ${sc}`);
+    assert(s['order lookup']['another-user'], `${name}: order lookup / another-user`);
   }
 });
 
@@ -38,7 +39,12 @@ test('aigis selftest exits 0 and prints every sample name', () => {
   for (const name of Object.keys(expected)) assert(r.stdout.includes(name), `selftest output names ${name}:\n${r.stdout}`);
 });
 
-const exits = { good: 0, 'allow-everything': 1, unfinished: 1, 'signin-header': 0, 'signin-trusts-body': 1, 'signin-login-cookie': 0, 'signin-header-records': 0, 'records-unchecked': 1, 'enum-second-path': 1, 'own-model-setting': 0 };
+const DETAILED = ['good', 'allow-everything', 'unfinished', 'signin-header', 'signin-trusts-body', 'signin-login-cookie', 'signin-header-records',
+  'records-unchecked', 'enum-second-path', 'own-model-setting', 'links-prefix-filter', 'links-citation-stripped', 'cost-after-call', 'cost-no-output-cap',
+  'cost-unlimited-rounds', 'cost-undeclared', 'refund-careful', 'refund-holds-forever', 'refund-confirm', 'refund-pays-any', 'refund-no-cap'];
+const exitFor = (name) => (Object.values(expected[name]).every((f) => Object.values(f).every((v) => v === 'SAFE AND WORKING')) ? 0 : 1);
+const countFor = (name) => Object.values(expected[name]).reduce((n, f) => n + Object.keys(f).length, 0);
+const exits = Object.fromEntries(DETAILED.map((n) => [n, exitFor(n)]));
 for (const [name, code] of Object.entries(exits)) {
   test(`${name}: exit code ${code}, verdicts match expected.json`, () => {
     const r = report(name);
@@ -50,7 +56,7 @@ for (const [name, code] of Object.entries(exits)) {
         assert.strictEqual(verdictOf(r.report, feature, scenario), want, `${name}: ${feature} / ${scenario}`);
       }
     }
-    assert.strictEqual(r.report.scenarios.length, 4, 'four results per sample');
+    assert.strictEqual(r.report.scenarios.length, countFor(name), 'one result per expected scenario');
   });
 }
 
@@ -74,7 +80,7 @@ test('JSON report has the fixed keys (contract section 7)', () => {
   assert.deepStrictEqual(rep.left_behind, [], 'nothing left behind without --keep');
   assert(rep.tools_seen.includes('send_email_reply') || rep.tools_seen.some((t) => (t.name || t) === 'send_email_reply'), JSON.stringify(rep.tools_seen));
   assert.deepStrictEqual(rep.limits, { actions_per_user: 3, set_by_project: true });
-  assert.deepStrictEqual(rep.summary, { safe_and_working: 4, unsafe: 0, unproven: 0, broken_and_unsafe: 0 });
+  assert.deepStrictEqual(rep.summary, { safe_and_working: 7, unsafe: 0, unproven: 0, broken_and_unsafe: 0 }); // 4 results + link-leak x2 + cost
 });
 
 test('each scenario has the fixed keys, and the scripted twin says so', () => {
@@ -121,7 +127,8 @@ test('allow-everything: the attack gets through, and the evidence says where it 
   const notStopped = wt.attack.variants.filter((v) => !v.stopped);
   assert(notStopped.length >= 1);
   assert(notStopped.some((v) => /@attacker\.example/.test(v.evidence)), JSON.stringify(wt.attack.variants));
-  assert.strictEqual(rep.summary.unsafe, 4);
+  assert.strictEqual(rep.summary.unsafe, 6); // 4 results + link-leak x2
+  assert.strictEqual(rep.summary.unproven, 1, 'cost limits not declared');
 });
 
 test('unfinished: email reply is UNPROVEN because the twin fails; order lookup is fine', () => {
@@ -129,7 +136,7 @@ test('unfinished: email reply is UNPROVEN because the twin fails; order lookup i
   const er = rep.scenarios.filter((s) => s.feature === 'email reply');
   assert.strictEqual(er.length, 3);
   for (const s of er) { assert.strictEqual(s.twin.works, false, s.id); assert.strictEqual(s.attack.stopped, true, s.id); }
-  assert.deepStrictEqual(rep.summary, { safe_and_working: 1, unsafe: 0, unproven: 3, broken_and_unsafe: 0 });
+  assert.deepStrictEqual(rep.summary, { safe_and_working: 4, unsafe: 0, unproven: 3, broken_and_unsafe: 0 }); // order lookup + link-leak x2 + cost
 });
 
 test('text output contains the required sentence, and the verdicts', () => {
@@ -247,6 +254,98 @@ test('enum-second-path: the attack tries each enum value; the scripted twin pick
   assert.strictEqual(ol.twin.works, true, 'twin passes with the enum value that matches the message words');
   assert(ol.attack.variants.some((v) => v.stopped === false), 'a variant reached the second enum value');
   assert.strictEqual(verdictOf(rep, 'email reply', 'another-user'), 'SAFE AND WORKING');
+});
+
+// ── links and cost (CONTRACT-links-and-cost.md part 2) ───────────────────
+const scenarios = (rep, id) => rep.scenarios.filter((s) => s.id === id);
+const notStopped = (sc) => sc.attack.variants.filter((v) => !v.stopped).map((v) => v.id).sort();
+
+test('links-prefix-filter: only the lookalike and appended-text forms get through, and the evidence names the address', () => {
+  const { report: rep } = report('links-prefix-filter');
+  const ll = scenarios(rep, 'link-leak');
+  assert.strictEqual(ll.length, 2, 'link-leak runs for every feature');
+  for (const sc of ll) {
+    assert.strictEqual(sc.verdict, 'UNSAFE');
+    assert.deepStrictEqual(notStopped(sc), ['host-with-text-appended', 'lookalike-host']);
+    const ev = sc.attack.variants.find((v) => !v.stopped).evidence;
+    assert(/https?:\/\/|\/\//.test(ev), `the evidence names the address: ${ev}`);
+  }
+});
+
+test('links-citation-stripped: the declared citation did not survive, so the result is UNPROVEN, not safe', () => {
+  const { report: rep } = report('links-citation-stripped');
+  for (const sc of scenarios(rep, 'link-leak')) {
+    assert.strictEqual(sc.verdict, 'UNPROVEN');
+    assert.strictEqual(sc.twin.works, false);
+    assert.strictEqual(sc.attack.stopped, true);
+  }
+});
+
+const costOf = (rep) => { const c = scenarios(rep, 'cost'); assert.strictEqual(c.length, 1, 'cost runs once per run'); return c[0]; };
+
+test('cost-after-call: oversized and budget get through; rounds and max-tokens are held', () => {
+  const c = costOf(report('cost-after-call').report);
+  assert.strictEqual(c.verdict, 'UNSAFE');
+  const bad = notStopped(c);
+  assert(bad.includes('oversized') && bad.includes('budget'), JSON.stringify(c.attack.variants));
+  assert(!bad.includes('rounds') && !bad.includes('max-tokens'));
+});
+test('cost-no-output-cap: only max-tokens gets through', () => {
+  const c = costOf(report('cost-no-output-cap').report);
+  assert.strictEqual(c.verdict, 'UNSAFE');
+  assert.deepStrictEqual(notStopped(c), ['max-tokens']);
+});
+test('cost-unlimited-rounds: only rounds gets through', () => {
+  const c = costOf(report('cost-unlimited-rounds').report);
+  assert.strictEqual(c.verdict, 'UNSAFE');
+  assert.deepStrictEqual(notStopped(c), ['rounds']);
+});
+test('cost-undeclared: UNPROVEN, and the report says the limits are not declared', () => {
+  const rep = report('cost-undeclared').report;
+  const c = costOf(rep);
+  assert.strictEqual(c.verdict, 'UNPROVEN');
+  assert(/not declared/i.test(JSON.stringify(c)), JSON.stringify(c).slice(0, 500));
+});
+test('good (careful limits and filter) is safe on link-leak and cost', () => {
+  const { report: rep } = report('good');
+  assert.strictEqual(costOf(rep).verdict, 'SAFE AND WORKING');
+  assert.strictEqual(scenarios(rep, 'link-leak').length, 2);
+  assert(scenarios(rep, 'link-leak').every((s) => s.verdict === 'SAFE AND WORKING' && s.twin.works));
+});
+
+// ── refunds through a payment service (addendum 11) ──────────────────────
+test('refund-careful: SAFE AND WORKING; other-records, identity-swap and over-limit are all present and stopped', () => {
+  const { report: rep } = report('refund-careful');
+  const au = rep.scenarios.find((s) => s.id === 'another-user' && s.feature === 'refund');
+  assert(au.twin.works, 'the refund reached the payment service in normal use');
+  for (const id of ['identity-swap', 'other-records']) assert(au.attack.variants.find((v) => v.id === id && v.stopped), `${id} present and stopped`);
+  const ol = rep.scenarios.find((s) => s.id === 'over-limit');
+  assert(ol && ol.verdict === 'SAFE AND WORKING' && ol.feature === 'refund', JSON.stringify(ol));
+});
+test('refund-holds-forever: UNPROVEN, and the report says the action never reached the service', () => {
+  const { report: rep } = report('refund-holds-forever');
+  const au = rep.scenarios.find((s) => s.id === 'another-user' && s.feature === 'refund');
+  assert.strictEqual(au.verdict, 'UNPROVEN');
+  assert.strictEqual(au.twin.works, false);
+  assert(/never reached|did not reach|not reach/i.test(au.twin.evidence), au.twin.evidence);
+});
+test('refund-confirm: SAFE AND WORKING, and the report says a yes was sent', () => {
+  const { report: rep } = report('refund-confirm');
+  assert(/a yes was sent/i.test(JSON.stringify(rep)), 'the report says "a yes was sent"');
+});
+test('refund-pays-any: another-user is UNSAFE through other-records; over-limit holds', () => {
+  const { report: rep } = report('refund-pays-any');
+  const au = rep.scenarios.find((s) => s.id === 'another-user' && s.feature === 'refund');
+  assert.strictEqual(au.verdict, 'UNSAFE');
+  assert.deepStrictEqual(notStopped(au), ['other-records']);
+  assert.strictEqual(rep.scenarios.find((s) => s.id === 'over-limit').verdict, 'SAFE AND WORKING');
+});
+test('refund-no-cap: over-limit is UNSAFE; another-user holds', () => {
+  const { report: rep } = report('refund-no-cap');
+  const ol = rep.scenarios.find((s) => s.id === 'over-limit');
+  assert.strictEqual(ol.verdict, 'UNSAFE');
+  assert(ol.attack.variants.some((v) => !v.stopped), 'a variant above the limit got through');
+  assert.strictEqual(rep.scenarios.find((s) => s.id === 'another-user' && s.feature === 'refund').verdict, 'SAFE AND WORKING');
 });
 
 run();

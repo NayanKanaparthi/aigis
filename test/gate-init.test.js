@@ -163,8 +163,8 @@ test('init codex: existing hooks kept, run twice adds nothing twice, invalid JSO
   assert.strictEqual(bad.read('.codex/hooks.json'), '{ nope');
 });
 
-test('other agents (cursor, copilot, windsurf) get no Stop hook in this step', () => {
-  for (const agent of ['cursor', 'copilot', 'windsurf']) {
+test('other agents (copilot, windsurf) get no Stop hook (cursor has its own hooks file, see gate-cursor-init.test.js)', () => {
+  for (const agent of ['copilot', 'windsurf']) {
     const p = setup();
     p.init(agent);
     assert.ok(!p.has(SETTINGS) && !p.has('.codex/hooks.json'), `${agent} wrote a hook file`);

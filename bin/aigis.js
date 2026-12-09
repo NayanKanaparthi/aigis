@@ -979,6 +979,20 @@ program
   });
 
 // ============================================================
+// aigis gate
+// ============================================================
+program
+  .command('gate')
+  .description("Run the AIGIS checks at the end of a coding agent's turn (called by the agent's Stop hook). Prints exactly one JSON object.")
+  .argument('[dir]', 'Project folder (default: found from the hook input)')
+  .option('--hook <agent>', 'Called by an agent hook: claude-code or codex. Reads the hook JSON on stdin.')
+  .option('--ci', 'CI mode: fail (exit 1) when an app with AI tools or user data is not attack-tested and passing. Waivers are not accepted.')
+  .option('--waive <reason>', 'Owner override for the current files. Interactive terminal only; asks you to type the project folder name.')
+  .action(async (dir, opts) => {
+    process.exitCode = await require('../lib/gate/cli').main(dir, opts);
+  });
+
+// ============================================================
 // aigis selftest
 // ============================================================
 program

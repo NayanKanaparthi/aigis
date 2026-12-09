@@ -16,7 +16,3 @@ The existing `tools-given-to-model` rule already finds tool definitions written 
 3. The twelve BaxBench builds and the existing non-AI fixtures gain no trait.
 4. Those strings inside comments give no evidence.
 5. `npm test` passes.
-
-## Change log
-- 2026-12-08 (night): a model PATH string does not count when it is the first argument of a route the app itself defines (a route decorator such as `@app.post(...)` / `@router.get(...)`, or `app.get/post/...` / `router.*` handler calls; the same shapes as `web-route`). Hosts, environment names and all other strings are unchanged.
-- 2026-12-08 (night): a model host or path inside a Python docstring (a string that is the first statement of a module, class or function body) does not count for `llm-http-call`; it is documentation, like a comment. A JSDoc block is already a comment. Only `llm-http-call` changes; all other rules still read docstrings as before.

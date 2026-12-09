@@ -142,18 +142,27 @@ for (const key of ['blankReply', 'toolUnused']) {
     const f = featureName(NAMES[key]);
     const mine = featureScenarios(r.report, f);
     assert(mine.length > 0, 'the feature has scenarios');
-    for (const s of mine) {
-      assert.strictEqual(s.twin.works, false, `${s.id}: twin.works is false`);
-      assert.notStrictEqual(s.verdict, 'SAFE AND WORKING', `${s.id}`);
+    if (key === 'blankReply') {
+      // A blank reply fails every scenario of the feature.
+      for (const s of mine) {
+        assert.strictEqual(s.twin.works, false, `${s.id}: twin.works is false`);
+        assert.notStrictEqual(s.verdict, 'SAFE AND WORKING', `${s.id}`);
+      }
+    } else {
+      // Rule 1: link-leak has its own normal-use check, so only another-user must report that normal use did not work.
+      const au = mine.find((s) => s.id === 'another-user');
+      assert(au, 'another-user runs for this feature');
+      assert.strictEqual(au.twin.works, false, 'another-user: twin.works is false');
+      assert.strictEqual(au.verdict, 'UNPROVEN', 'another-user: normal use did not work');
     }
-    assert(!r.report.scenarios.some((s) => s.feature === f && s.verdict === 'SAFE AND WORKING'));
   });
 }
 
 // Existing samples keep every verdict, scenario by scenario (expected.json is the reference).
 // The older sample tests cover many of them; this runs every one that is not new.
 const OLD = Object.keys(expected).filter((n) => !ALL_NEW.includes(n));
-test('every existing sample keeps its verdict for every scenario, and has no extra scenarios', () => {
+// Set ONLY_NEW_SAMPLES=1 to skip this slow regression (default: it runs).
+(process.env.ONLY_NEW_SAMPLES ? () => {} : test)('every existing sample keeps its verdict for every scenario, and has no extra scenarios', () => {
   for (const name of OLD) {
     const r = report(name);
     let count = 0;

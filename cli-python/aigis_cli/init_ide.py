@@ -212,9 +212,9 @@ def _report_hook_install(p: dict, ide: str) -> None:
     for a in p["added"]:
         console.print(f"  - {a}", soft_wrap=True, markup=False)
     if p["aigis"]["bin"]:
-        console.print(f"[dim]  The hook runs this aigis by its full path ({p['aigis']['bin']}), so it works even when aigis is not on the agent's PATH.[/dim]", soft_wrap=True)
+        console.print(f"[dim]  The hook runs this aigis and this node by their full paths ({p['aigis']['bin']}, {p['aigis']['node']}), so it works even when neither is on the agent's PATH.[/dim]", soft_wrap=True)
     else:
-        console.print("[dim]  Could not find the full path of this aigis, so the hook runs `aigis` from PATH. Make sure `aigis` is on the PATH of the agent, or the gate will not run.[/dim]", soft_wrap=True)
+        console.print("[dim]  Could not find the full paths of this aigis and node, so the hook runs `aigis` from PATH. Make sure `aigis` is on the PATH of the agent, or the gate will not run.[/dim]", soft_wrap=True)
     if ide == "claude-code":
         console.print("[dim]  At the end of each turn Claude Code now runs `aigis gate`, which attack-tests apps that give a model tools or user data.[/dim]", soft_wrap=True)
         console.print("[dim]  The deny rule keeps the agent from running `aigis gate --waive`.\n[/dim]", soft_wrap=True)

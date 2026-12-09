@@ -22,18 +22,37 @@ def _shell_quote(p: str) -> str:
     return "'" + p.replace("'", "'\\''") + "'"
 
 
+def _is_node_script(path: str) -> bool:
+    try:
+        with open(path, "rb") as f:
+            first = f.readline(200)
+        return first.startswith(b"#!") and b"node" in first
+    except OSError:
+        return False
+
+
 def resolve_aigis() -> dict:
-    """The aigis executable running now, as an absolute path (so the hook works when `aigis` is not
-    on the agent's PATH). Falls back to `aigis` from PATH. Mirror of resolveAigis in lib/gate/install.js."""
+    """Absolute paths of node and the Node aigis, so the hook works when neither is on the agent's PATH.
+    `aigis gate` runs only in the Node CLI, so this never writes the Python entry point. Falls back to
+    `aigis` from PATH. Mirror of resolveAigis in lib/gate/install.js."""
     if os.name != "nt":
+        node = shutil.which("node")
         for cand in (sys.argv[0] if sys.argv else "", shutil.which("aigis") or ""):
             try:
-                if cand and os.path.isfile(cand) and os.access(cand, os.X_OK):
-                    abs_path = os.path.abspath(cand)
-                    return {"command": _shell_quote(abs_path), "bin": abs_path}
+                if cand and os.path.isfile(cand) and _is_node_script(cand) and node:
+                    script, node_abs = os.path.abspath(cand), os.path.abspath(node)
+                    return {"command": f"{_shell_quote(node_abs)} {_shell_quote(script)}", "bin": script, "node": node_abs}
             except OSError:
                 pass
-    return {"command": "aigis", "bin": None}
+    return {"command": "aigis", "bin": None, "node": None}
+
+
+def deny_rules(aigis: dict) -> list:
+    rules = [DENY_RULE]
+    if aigis["bin"]:
+        rules += [f"Bash({_shell_quote(aigis['bin'])} gate --waive:*)", f"Bash({aigis['bin']} gate --waive:*)",
+                  f"Bash({aigis['command']} gate --waive:*)", f"Bash({aigis['node']} {aigis['bin']} gate --waive:*)"]
+    return rules
 
 
 def _command_for(agent: str, aigis: dict) -> str:
@@ -100,11 +119,13 @@ def plan(root: Path, agent: str, aigis: dict | None = None) -> dict:
     if agent == "claude-code":
         perms = data.get("permissions") or {}
         deny = perms.get("deny") if isinstance(perms.get("deny"), list) else []
-        if DENY_RULE not in deny:
-            deny.append(DENY_RULE)
+        for rule in deny_rules(aigis):
+            if rule in deny:
+                continue
+            deny.append(rule)
             perms["deny"] = deny
             data["permissions"] = perms
-            added.append(f"permission rule (deny): {DENY_RULE}")
+            added.append(f"permission rule (deny): {rule}")
     if not added:
         return {"file": file, "display": rel, "text": None, "added": added, "existed": exists, "aigis": aigis}
     m = re.search(r"^([ \t]+)\S", raw, re.MULTILINE) if exists else None

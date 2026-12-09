@@ -13,7 +13,8 @@ runCases([
   const out=parseJsonOutput(run(['build',old.description,'--json']),'build agentic'),full=parseJsonOutput(run(['build',old.description,'--json','--full']),'build agentic --full');const expected=[...new Set([...old.areas,...NEW_AREA_IDS])].sort();assert.deepStrictEqual(out.meta.areas,expected);assert.deepStrictEqual(full.meta.areas,expected);assert.deepStrictEqual(out.meta.all_traits,old.all_traits);
   let allowance=1500;for(const id of NEW_AREA_IDS){const raw=fs.readFileSync(requireFile(`content/skills/areas/${id}.md`,`${id} area file missing`),'utf8'),body=stripFrontmatter(raw),index=out.meta.areas.indexOf(id)+1;allowance+=`### ${index}. ${id}\n\n${body}\n\n---\n\n`.length;}
   // Addendum 1: human-oversight (not a new area, so not counted above) grew by 921 characters: one paragraph before Pattern 1 plus a comment line in each example. The agent-tool-safety Step 2 growth (258) is already inside the allowance because the loop above adds that area's whole current body.
-  allowance+=921;
+  // Addendum 3: human-oversight grew by a further 708 characters (rewritten anti-pattern line, one appended sentence in Pattern 1, one comment line in each example): 921 + 708 = 1629.
+  allowance+=1629;
   assert.ok(full.meta.char_count-old.char_count<=allowance,`agentic full build grew by ${full.meta.char_count-old.char_count}, cap ${allowance}`);
   if(full.meta.char_count<=120000){assert.strictEqual(out.meta.mode,'full');assert.strictEqual(out.meta.auto_fallback,false);}else{assert.strictEqual(out.meta.mode,'compact','over 120,000 characters must fall back to compact');assert.strictEqual(out.meta.auto_fallback,true);}
   const nonAgent=parseJsonOutput(run(['build',DS1,'--json']),'build DS1');for(const id of NEW_AREA_IDS)assert.ok(!nonAgent.meta.areas.includes(id),`DS1 unexpectedly includes ${id}`);}],

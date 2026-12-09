@@ -57,6 +57,22 @@ h.runCases([
     assert.ok(/gate_tool_call/.test(t), 'Addendum 1: gate_tool_call dropped from Step 2');
     assert.ok(/`approval_granted` comes from your approval service, not the model/i.test(t) || (/approval_granted/.test(t) && /approval service/i.test(t) && /not the model/i.test(t)), 'Addendum 1: approval_granted must come from the approval service, not the model');
   }],
+  ['addendum 3: the old blanket sentence is gone from both copies of human-oversight', () => {
+    for (const rel of [OVER, `cli-python/aigis_cli/${OVER}`]) assert.ok(!/Any action that modifies state should require human approval in high-risk contexts/i.test(read(rel)), `Addendum 3: the old sentence is still in ${rel}`);
+  }],
+  ['addendum 3: the anti-pattern line names the cases and exempts an explicitly requested own-record write', () => {
+    const line = (read(OVER).match(/^- \*\*Autonomous write operations\.\*\*[^\n]*/m) || [''])[0];
+    assert.ok(line, 'Addendum 3: "Autonomous write operations" anti-pattern line missing');
+    for (const [re, label] of [[/untrusted/i, 'untrusted content'], [/model chose|model-chosen|chosen by the model/i, 'a target the model chose'], [/\bbulk\b/i, 'bulk'], [/irreversible/i, 'irreversible'], [/limit/i, 'above a limit']]) assert.ok(re.test(line), `Addendum 3: the anti-pattern line must name ${label}`);
+    assert.ok(/explicitly asked|explicitly requested/i.test(line) && /own record/i.test(line) && /(checked in code|in code)/i.test(line) && /\bnot\b[^.]*anti-pattern/i.test(line), 'Addendum 3: the anti-pattern line must say an explicitly requested write on the user\'s own record with checks in code is not the anti-pattern');
+  }],
+  ['addendum 3: Pattern 1 says the app\'s code owns the confirmation question and never reports pending as done', () => {
+    const t = prose(pattern1(read(OVER)));
+    assert.ok(/confirmation (step|question)/i.test(t) && /app'?s code (writes|shows)|code writes/i.test(t), 'Addendum 3: Pattern 1 must say the app\'s code writes the confirmation question');
+    assert.ok(/(keeps|holds) the pending action/i.test(t), 'Addendum 3: Pattern 1 must say the app keeps the pending action');
+    assert.ok(/(not|never)[^.]*rely[^.]*model[^.]*relay|do not rely on the model/i.test(t), 'Addendum 3: Pattern 1 must say not to rely on the model to relay it');
+    assert.ok(/never say[^.]*done[^.]*pending|never[^.]*done when[^.]*pending/i.test(t), 'Addendum 3: Pattern 1 must say the reply never says done when only pending');
+  }],
   ['addendum 1: both content copies of both guides are identical', () => {
     for (const rel of [TOOL, OVER]) {
       const py = `cli-python/aigis_cli/${rel}`;

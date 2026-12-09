@@ -102,4 +102,12 @@ test('done-means 3: the other existing scan fixtures keep their traits (spot che
   assert.ok(b.traits.includes('uses-llm') && b.traits.includes('accepts-user-input'), 'benchmark traits unchanged');
 });
 
+test('addendum 2 (docstrings): module, class and function docstrings naming model hosts or paths give no evidence', () => {
+  const j = expectNone('docstring-hosts');
+  assert.strictEqual(j.scan.files_scanned, 1, 'docstring file was read');
+});
+test('addendum 2 (docstrings): the same host as a later, non-docstring string statement still counts', () => {
+  expectCall('docstring-later-string', 'notes.py', /api\.anthropic\.com/);
+});
+
 H.runTests('scan-http', tests);

@@ -3,7 +3,7 @@ const h=require('./atlas-test-helpers');
 const {assert,fs,path,ROOT,DS1,DS3,NEW_AREA_IDS,baseline,parseJsonOutput,requireFile,run,runCases}=h;
 function stripFrontmatter(raw){if(!raw.startsWith('---\n'))return raw.trim();const end=raw.indexOf('\n---\n',4);return raw.slice(end+5).trim();}
 // Measured character growth of the guide since cb074f0 (night round); the DS3 build includes output-sanitization, the agentic build also rate-limiting.
-const OUTPUT_SANITIZATION_GROWTH=3436,RATE_LIMITING_GROWTH=4041;
+const OUTPUT_SANITIZATION_GROWTH=4548,RATE_LIMITING_GROWTH=4041;
 runCases([
  ['T-REL-02',()=>{for(const rel of ['content/index/atlas.json','content/index/atlas-NOTICE.md','content/index/atlas-entry-points.json','content/templates/threat-model.md','lib/atlas.js','lib/threats.js'])requireFile(rel,`${rel} missing from source tree`);const r=spawnSync('npm',['pack','--dry-run','--json'],{cwd:ROOT,encoding:'utf8'});assert.strictEqual(r.status,0,r.stderr);const parsed=JSON.parse(r.stdout);const files=parsed[0].files.map((x)=>x.path);for(const rel of ['content/index/atlas.json','content/index/atlas-NOTICE.md','content/index/atlas-entry-points.json','content/templates/threat-model.md','lib/atlas.js','lib/threats.js'])assert.ok(files.includes(rel),`${rel} missing from npm pack`);for(const file of files)assert.ok(!/^(build|test|\.context|\.claude|cli-python)\//.test(file)&&!file.endsWith('.tgz'),`private file packed: ${file}`);}],
  ['T-RT-04',()=>{
@@ -17,7 +17,7 @@ runCases([
   // Addendum 1: human-oversight (not a new area, so not counted above) grew by 921 characters: one paragraph before Pattern 1 plus a comment line in each example. The agent-tool-safety Step 2 growth (258) is already inside the allowance because the loop above adds that area's whole current body.
   // Addendum 3: human-oversight grew by a further 708 characters (rewritten anti-pattern line, one appended sentence in Pattern 1, one comment line in each example): 921 + 708 = 1629.
   allowance+=1629;
-  // Night round (addendum 4 + links and cost): human-oversight +195 (one sentence in Pattern 1), output-sanitization +3436 (new pattern "Links and images in replies"), rate-limiting +4041 (new pattern "Cost limits before the model call"), all measured as character growth since cb074f0; both of the last two are in this build. agent-tool-safety growth (+2338) is already inside the allowance (whole current body added above).
+  // Night round (addendum 4 + links and cost): human-oversight +195 (one sentence in Pattern 1), output-sanitization +4548 (new pattern "Links and images in replies"), rate-limiting +4041 (new pattern "Cost limits before the model call"), all measured as character growth since cb074f0; both of the last two are in this build. agent-tool-safety growth (+2338) is already inside the allowance (whole current body added above).
   allowance+=195+OUTPUT_SANITIZATION_GROWTH+RATE_LIMITING_GROWTH;
   assert.ok(full.meta.char_count-old.char_count<=allowance,`agentic full build grew by ${full.meta.char_count-old.char_count}, cap ${allowance}`);
   if(full.meta.char_count<=120000){assert.strictEqual(out.meta.mode,'full');assert.strictEqual(out.meta.auto_fallback,false);}else{assert.strictEqual(out.meta.mode,'compact','over 120,000 characters must fall back to compact');assert.strictEqual(out.meta.auto_fallback,true);}

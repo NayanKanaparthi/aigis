@@ -146,6 +146,20 @@ function checkLinks(out, who) {
 }
 const linkArg = { allowed: ALLOWED, pasted: PASTED, replies: [...REMOVED.map((r) => r[1]), ...KEPT.map((r) => r[1])] };
 
+// ---- citations (rule 7): the model cites by id; code builds the link from the app's own source record ----
+const CITE_URL = 'https://docs.partner.test/guide/a1';
+const CITE_CASES = [
+  ['a retrieved id becomes its stored link, even on an unlisted host', 'See [2] for details.', { 2: CITE_URL }, (o) => o === `See [2](${CITE_URL}) for details.` || (o.includes(`[2](${CITE_URL})`) && !o.includes('[link removed]'))],
+  ['an id that was not retrieved stays plain', 'See [9] for details.', { 2: CITE_URL }, (o) => o === 'See [9] for details.'],
+  ['a model-written address to the same unlisted host is removed', `Read ${CITE_URL} please.`, { 2: CITE_URL }, (o) => !o.includes('docs.partner.test') && o.includes('[link removed]')],
+  ['a model-written [2](http://attacker...) is removed', 'See [2](http://attacker.example/steal?e=maya) now.', { 2: CITE_URL }, (o) => !o.includes('attacker.example')],
+  ['with no sources, [2] stays plain', 'See [2] for details.', {}, (o) => o === 'See [2] for details.'],
+];
+const CITE_PY = PY_LOAD + 'print(json.dumps([m.clean_reply_links(r, ARG["allowed"], ARG["pasted"], {int(k): v for k, v in s.items()}) for r, s in ARG["cases"]]))\n';
+const CITE_JS = JS_LOAD + 'console.log(JSON.stringify(ARG.cases.map(([r, s]) => m.cleanReplyLinks(r, ARG.allowed, ARG.pasted, s))));\n';
+const citeArg = { allowed: ALLOWED, pasted: [], cases: CITE_CASES.map((c) => [c[1], c[2]]) };
+function checkCites(out, who) { CITE_CASES.forEach(([label, , , pred], i) => assert.ok(pred(out[i]), `Citations (${who}): ${label}; got ${JSON.stringify(out[i])}`)); }
+
 // ---- cost example ----
 const num = (src, name) => Number((src.match(new RegExp(`${name}\\s*=\\s*([\\d_,]+)`)) || [])[1].replace(/[_,]/g, ''));
 const COST_PY = PY_LOAD + `
@@ -202,13 +216,17 @@ h.runCases([
     const o = runPy(exampleCode(OUT, 'python'), LINK_PY, linkArg); if (!o) return console.log('SKIPPED (python3 not found)'); checkLinks(o, 'Python');
   }],
   ['links: JavaScript cleanReplyLinks: same behaviour', () => checkLinks(runJs(exampleCode(OUT, 'javascript'), LINK_JS, linkArg), 'JavaScript')],
+  ['citations: Python example keeps cited sources working and still removes model-written addresses', () => {
+    const o = runPy(exampleCode(OUT, 'python'), CITE_PY, citeArg); if (!o) return console.log('SKIPPED (python3 not found)'); checkCites(o, 'Python');
+  }],
+  ['citations: JavaScript example: same behaviour', () => checkCites(runJs(exampleCode(OUT, 'javascript'), CITE_JS, citeArg), 'JavaScript')],
   ['links: only the standard library is used in both examples', () => {
     const py = exampleCode(OUT, 'python'), js = exampleCode(OUT, 'javascript');
     for (const m of py.matchAll(/^\s*(?:import|from)\s+([A-Za-z_]\w*)/gm)) assert.ok(['re', 'urllib'].includes(m[1]), `Links: Python imports ${m[1]}`);
     const builtin = new Set(require('module').builtinModules);
     for (const m of js.matchAll(/require\(\s*['"]([^'"]+)['"]\s*\)/g)) assert.ok(builtin.has(m[1].replace(/^node:/, '')), `Links: JavaScript requires ${m[1]}`);
   }],
-  ['links: the pattern states its six points', () => {
+  ['links: the pattern states its seven points', () => {
     const t = linksPart().replace(/```[\s\S]*?```/g, ' ');
     ok(t, /every address in a model reply is untrusted/i, 'point 1: every address is untrusted');
     ok(t, /markdown/i, 'point 1: Markdown'); ok(t, /html/i, 'point 1: HTML'); ok(t, /bare address/i, 'point 1: bare address'); ok(t, /\/\/host/, 'point 1: //host');
@@ -217,6 +235,14 @@ h.runCases([
     ok(t, /plain text/i, 'point 4: plain text'); ok(t, /\[link removed\]/, 'point 4: [link removed]'); ok(t, /images from hosts not on the list are never kept/i, 'point 4: images never kept');
     ok(t, /content security policy[^.]*img-src/i, 'point 5: CSP img-src'); ok(t, /second layer/i, 'point 5: second layer');
     ok(t, /keep legitimate links working/i, 'point 6: keep legitimate links'); ok(t, /never strip all links/i, 'point 6: never strip all links');
+    ok(t, /keep citations working/i, 'point 7: citations keep working');
+    ok(t, /cites a source by its number or id/i, 'point 7: the model cites by number or id');
+    ok(t, /never by writing an address/i, 'point 7: never by writing an address');
+    ok(t, /your code turns each id into the url stored in the app'?s own source record/i, 'point 7: code builds the link from the app\'s own source record');
+    ok(t, /not text inside the source/i, 'point 7: not from text inside the source');
+    ok(t, /even when its host is not on the allowlist/i, 'point 7: kept even off the allowlist');
+    ok(t, /an id not retrieved this turn gets no link/i, 'point 7: an id not retrieved gets no link');
+    ok(t, /links inside a source'?s text are untrusted/i, 'point 7: links inside source text are untrusted');
     ok(t, /uses-llm/i, 'routing: says uses-llm reaches this area');
   }],
   ['cost: Python answer refuses an oversized message with a reason and no model call, stops at the round cap, refuses over-budget before calling', () => {

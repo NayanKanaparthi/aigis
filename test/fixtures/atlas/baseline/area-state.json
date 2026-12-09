@@ -196,8 +196,8 @@
         "Clause-8.2"
       ]
     },
-    "body_sha256": "24cfe1a77aab968db3af8c5892c302234af2034e602d169d3a6944db10603f22",
-    "non_atlas_frontmatter_sha256": "5e691f040ad5104c81ef1848a778f05c1edf313b6efa25812024076f347b9b49"
+    "body_sha256": "e508ba4c05c429932dfd818fddf9a778339ab57a04853aaff07c3deda2c5c746",
+    "non_atlas_frontmatter_sha256": "c921b9d4ad249fb548f407fa63a11769b79543a3a513cdafaf4e1d3b7f581d83"
   },
   "pii-handling": {
     "controls": {

@@ -207,7 +207,8 @@ def _report_hook_install(p: dict, ide: str) -> None:
     if not p["added"]:
         console.print(f"[dim]{p['display']} already has the AIGIS gate. Nothing added.\n[/dim]")
         return
-    console.print(f"[green]✓ Updated {p['display']}. Your existing settings were kept. Added:[/green]")
+    head = f"✓ Updated {p['display']}. Your existing settings were kept. Added:" if p["existed"] else f"✓ Created {p['display']}. Added:"
+    console.print(f"[green]{head}[/green]", soft_wrap=True)
     for a in p["added"]:
         console.print(f"  - {a}", soft_wrap=True, markup=False)
     if ide == "claude-code":
@@ -347,7 +348,7 @@ jobs:
           if [ "$FAILED" -ne 0 ]; then exit 1; fi
 
       # AIGIS gate: if the code gives an AI model tools or handles user data, the app must
-      # have an aigis.attack.json and pass `aigis attack`. Apps without that are skipped.
+      # have an aigis.attack.json and pass aigis attack. Apps without that are skipped.
       # It also fails when the last local gate result was "unresolved". Waivers are not
       # accepted here: a person decides whether to merge anyway.
       # The normal-use check needs a real model key. Store it as a repository

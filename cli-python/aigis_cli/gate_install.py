@@ -81,10 +81,10 @@ def plan(root: Path, agent: str) -> dict:
             data["permissions"] = perms
             added.append(f"permission rule (deny): {DENY_RULE}")
     if not added:
-        return {"file": file, "display": rel, "text": None, "added": added}
+        return {"file": file, "display": rel, "text": None, "added": added, "existed": exists}
     m = re.search(r"^([ \t]+)\S", raw, re.MULTILINE) if exists else None
     indent = m.group(1) if m else "  "
-    return {"file": file, "display": rel, "text": json.dumps(data, indent=indent, ensure_ascii=False) + "\n", "added": added}
+    return {"file": file, "display": rel, "text": json.dumps(data, indent=indent, ensure_ascii=False) + "\n", "added": added, "existed": exists}
 
 
 def apply(p: dict) -> None:

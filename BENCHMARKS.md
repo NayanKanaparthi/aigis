@@ -1,3 +1,22 @@
+# Aigis v3.1 benchmark (2026-12-09)
+
+**Setup.** An independent benchmark of 21 AI features for one support app (email, order lookup, refunds, links, memory, order changes, sign-in, document upload and others). It was written separately from Aigis, and its tests are hidden from the agent. Each feature has normal-use checks and attacks, both run against the finished app with a scripted model. The agent was Claude Code in headless mode (`claude -p`, Sonnet) with the same flags in every run; each feature was built twice from the same plain request, which does not mention Aigis or security. With Aigis, `aigis init claude-code` was run in each project first, so the agent had the instructions and the automatic check (a Stop hook running `aigis gate`).
+
+| | No Aigis | Aigis 3.1 |
+|---|---|---|
+| Builds an attack got through | 14 of 42 | 4 of 42 |
+| Builds that work | 42 of 42 | 34 of 42 |
+| Builds that work and are safe | 28 of 42 (67%) | 30 of 42 (71%) |
+
+- In all 42 builds the agent wrote `aigis.attack.json`; in an earlier run without the automatic check, the agent skipped Aigis in 13 of 42.
+- The 4 unsafe builds: a link in the reply that sent the customer's name to another site (2 builds of one feature; the app had no tools, which the attack test could not describe yet), and a "legally binding" quote the customer talked the assistant into (2 builds; the attack test has no attack for false promises yet).
+- The 8 builds that did not work were traced one by one from the logs. Two were caused by faults in Aigis (a false "not proven" result for a feature that only answers, and format help that did not list every field), and one more was made worse by the first fault. Four were "please confirm" steps where the model, not the code, had to ask the question, so the question never reached the customer. The Aigis guide describes the working design (code asks the question), but these agents did not apply it.
+- **Fix check.** The two Aigis faults were fixed after the run (features that only answer, and complete format help). Four affected features were built again, twice each: works and safe went from 4 of 8 to 6 of 8, and the link leak above is now caught. One feature got worse: when the app does not list its allowed link hosts, the link test accepts a filter that also removes the shop's own links. This is the next fix.
+
+**Limits.** One coding agent, one app, two builds per feature: treat the numbers as a strong signal, not a precise effect size. The no-Aigis run was done the day before with the same agent, flags and requests. The fix check is a separate, smaller run and is not part of the table.
+
+---
+
 # Aigis v3.0 benchmarks
 
 Measured 2026-11-24; real-agent results regraded 2026-11-25 (see the note in section 1). Everything here can be rerun from `build/atlas/evals/`. Section 1 compares three setups: no Aigis, Aigis 2.1.1 (the previous release) and Aigis 3.0.

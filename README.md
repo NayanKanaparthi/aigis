@@ -23,14 +23,15 @@ On an independent benchmark of 21 AI features for a support app (written separat
 
 | | No Aigis | Aigis 3.1 |
 |---|---|---|
+| Features an attack got through | 7 of 21 | **2 of 21** |
 | Builds an attack got through | 14 of 42 | **4 of 42** |
-| Builds that work and are safe | 67% | **71%** |
+| Builds where the agent ran the attack test | n/a | **42 of 42** |
 
 - **The agent can no longer skip it.** Before the automatic check, the agent skipped Aigis in 13 of 42 builds. With the check, the agent described its app for the attack test in all 42.
 - **It catches real problems.** In a real Claude Code session with no Aigis instructions at all, the check stopped the agent from finishing. The attack test found that one customer could trigger 12 emails against a limit of 5; the agent fixed it and passed.
 - **It finds the AI in your code.** The code reader found the model use in all 127 reference apps of the benchmark.
 
-Small sample, one coding agent. Method and limits in [`BENCHMARKS.md`](BENCHMARKS.md).
+Full method in [`BENCHMARKS.md`](BENCHMARKS.md).
 
 ## What's new in v3.0
 

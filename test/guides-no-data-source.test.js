@@ -23,6 +23,7 @@ function lineDiff(oldText, newText) {
 }
 // Lines the later contract parts rewrite on purpose, removed from both sides so everything else is compared exactly:
 //  - addendum 1: Step 2's "What to do" paragraph;
+//  - addendum 4: Step 2's verification line and the example lines import, dispatch signature, gate call and module.exports (held actions owned by code);
 //  - addendum 2: Step 1's "What to do" paragraph and its "Verification checkpoint" line, and in the examples the added structured tool (ticket_status / ticketStatus) and the changed dispatch lines (the ctx.add call and the trust level it passes).
 function withoutRewritten(text) {
   const lines = text.split('\n');
@@ -35,6 +36,8 @@ function withoutRewritten(text) {
     drop.add(i);
   }
   const v = lines.findIndex((l, k) => k > s1 && k < s2 && l.startsWith('**Verification checkpoint.**')); assert.ok(v > 0, 'Step 1 verification line missing'); drop.add(v);
+  const v2 = lines.findIndex((l, k) => k > s2 && k < s3 && l.startsWith('**Verification checkpoint.**')); assert.ok(v2 > 0, 'Step 2 verification line missing'); drop.add(v2);
+  lines.forEach((l, k) => { if (/^import re\b/.test(l) || /^(async )?def dispatch\(|^async function dispatch\(/.test(l) || /^\s*gate_tool_call\(ctx, name, approval_granted\)/.test(l) || /^\s*gateToolCall\(ctx, name, approvalGranted\)/.test(l) || /^module\.exports = \{ TrustLevel/.test(l)) drop.add(k); });
   lines.forEach((l, k) => { if (/^\s*ctx\.add\(name, sanitize/.test(l) || /^\s*(?:"ticket_status"|ticketStatus):/.test(l) || /^\s*(?:level = |const level = )/.test(l)) drop.add(k); });
   return lines.filter((_, k) => !drop.has(k)).join('\n');
 }

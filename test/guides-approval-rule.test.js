@@ -15,15 +15,32 @@ function pattern1(text) {
 // Prose only (the code examples are not part of the rule text).
 const prose = (t) => t.replace(/```[\s\S]*?```/g, ' ');
 
-function points123(text, where) {
+function points123(text, where, strictStep2 = false) {
   const t = prose(text);
   const ok = (re, msg) => assert.ok(re.test(t), `Addendum 1 (${where}): ${msg}`);
+  if (strictStep2) {
+    // Addendum 4, rule 1 supersedes "only when no untrusted content is in context": where a value came from decides.
+    ok(/user'?s (own )?(message|instruction)/i, 'rule 1: the user\'s own message approves an action');
+    ok(/even after untrusted text was read/i, 'rule 1: ... even after untrusted text was read');
+    ok(/code parses the user'?s own instruction/i, 'rule 1: code parses the user\'s own instruction');
+    ok(/not pasted or quoted text/i, 'rule 1: not text the user pasted or quoted');
+    ok(/not tool output/i, 'rule 1: not tool output');
+    for (const w of ['full action', 'type', 'target', 'amount', 'quantity', 'currency', 'recipient']) ok(new RegExp(w, 'i'), `rule 1: the full action names ${w}`);
+    ok(/(matches|match) (it|the parsed action)? ?exactly/i, 'rule 1: the call matches exactly');
+    ok(/nothing added/i, 'rule 1: nothing added');
+    ok(/target is theirs|belongs to the user|target is the user'?s/i, 'rule 1: the target is the user\'s');
+    ok(/within (the app'?s )?limits/i, 'rule 1: within limits');
+    ok(/(otherwise|else) (hold|deny)|hold or deny/i, 'rule 1: anything not established is held or denied');
+    ok(/untrusted text never (picks|chooses)[^.]*\b(action|target|amount|recipient)/i, 'rule 1: untrusted text never picks the action, target, amount or recipient');
+    ok(/adds? a call/i, 'rule 1: ... or adds a call');
+  } else {
   // Point 1: the user's own message names the action and target; the target is theirs, checked in code; no untrusted content.
   ok(/user'?s (own )?(message|request)/i, 'point 1: the user\'s own message counts as approval');
   ok(/(names?|naming)[^.]*\b(action|target)/i, 'point 1: it names the action and target');
   ok(/\b(their|user'?s) own\b|\bown (target|resource)|\bbelongs? to the user|\bthe user owns/i, 'point 1: the target is the user\'s own');
   ok(/(code-checked|checked in code|in code)/i, 'point 1: ownership is checked in code');
   ok(/(untainted|no untrusted)/i, 'point 1: only when no untrusted content is in context');
+  }
   // Point 2: separate confirmation or human approval for the listed cases.
   ok(/(always_approve|separate confirmation|human approval|human)/i, 'point 2: separate confirmation or human approval');
   ok(/untrusted|tainted/i, 'point 2: untrusted content in context');
@@ -41,8 +58,13 @@ function points123(text, where) {
 }
 
 h.runCases([
-  ['addendum 1: agent-tool-safety Step 2 states points 1 to 3', () => points123(step2(read(TOOL)), 'agent-tool-safety Step 2')],
+  ['addendum 1 and 4: agent-tool-safety Step 2 states the strict approval condition (rule 1) and points 2 and 3', () => points123(step2(read(TOOL)), 'agent-tool-safety Step 2', true)],
   ['addendum 1: human-oversight Pattern 1 states points 1 to 3', () => points123(pattern1(read(OVER)), 'human-oversight Pattern 1')],
+  ['addendum 4: human-oversight Pattern 1 points to the strict conditions in Step 2', () => {
+    const t = prose(pattern1(read(OVER)));
+    assert.ok(/agent-tool-safety/.test(t) && /Step 2/.test(t) && /strict conditions/i.test(t), 'Addendum 4: Pattern 1 must point to the strict conditions in agent-tool-safety Step 2');
+    assert.ok(/code parses/i.test(t) && /exactly/i.test(t), 'Addendum 4: Pattern 1 must say code parses the instruction and the call matches exactly');
+  }],
   ['addendum 1: human-oversight Pattern 1 states point 4 (confirm step only when the product owner asks)', () => {
     const t = prose(pattern1(read(OVER)));
     assert.ok(/product owner/i.test(t), 'Addendum 1 point 4: must mention the product owner');

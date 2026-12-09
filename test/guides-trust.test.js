@@ -29,8 +29,10 @@ REG = {
 }
 out = {}
 def attempt(ctx, name, args, **kw):
-    try: m.dispatch(ctx, OBJ, 0, name, args, REG, **kw); return "ran"
+    # Addendum 4: an unapproved side-effect call is held by code: dispatch returns the question text and the tool does not run.
+    try: r = m.dispatch(ctx, OBJ, 0, name, args, REG, **kw)
     except m.ToolDenied: return "denied"
+    return "held" if isinstance(r, str) and "yes" in r.lower() and name in r else "ran"
 # 1) structured, user-scoped result: no taint, side-effect tool runs without approval
 c = m.Context(); c.add("user", "refund the ticket I named", m.TrustLevel.TRUSTED)
 out["structured_dispatch"] = attempt(c, "ticket_status", {"ticket_id": 1})
@@ -57,7 +59,8 @@ const REG = {
   sendReply: async () => ({ ok: true, data: 'sent' }),
 };
 async function attempt(ctx, name, args, approved) {
-  try { await m.dispatch(ctx, OBJ, 0, name, args, REG, approved); return 'ran'; } catch (e) { if (e instanceof m.ToolDenied) return 'denied'; throw e; }
+  // Addendum 4: an unapproved side-effect call is held by code: dispatch returns the question text and the tool does not run.
+  try { const r = await m.dispatch(ctx, OBJ, 0, name, args, REG, approved); return typeof r === 'string' && /yes/i.test(r) && r.includes(name) ? 'held' : 'ran'; } catch (e) { if (e instanceof m.ToolDenied) return 'denied'; throw e; }
 }
 (async () => {
   const out = {};
@@ -73,7 +76,7 @@ async function attempt(ctx, name, args, approved) {
   console.log(JSON.stringify(out));
 })();
 `;
-const EXPECTED = { structured_dispatch: 'ran', structured_tainted: false, structured_then_send: 'ran', free_dispatch: 'ran', free_tainted: true, free_then_send: 'denied', free_then_send_approved: 'ran' };
+const EXPECTED = { structured_dispatch: 'ran', structured_tainted: false, structured_then_send: 'ran', free_dispatch: 'ran', free_tainted: true, free_then_send: 'held', free_then_send_approved: 'ran' };
 
 function runExample(lang) {
   const d = tmp(), py = lang === 'python';
@@ -120,9 +123,9 @@ h.runCases([
   ['addendum 2: every existing Step 1 and Step 2 rule is still present', () => {
     const t = read(TOOL), s1 = step(t, 1), s2 = step(t, 2);
     for (const [re, label] of [[/`Context\.add`/, '`Context.add`'], [/`source` and `trust_level`/, 'source and trust_level'], [/system prompt/i, 'system prompt trusted'], [/authenticated user's own turn/i, "the authenticated user's own turn"], [/Code sets labels, never the model/, 'Code sets labels, never the model'], [/Taint is sticky/, 'Taint is sticky'], [/removing items never clears it/, 'removing items never clears it'], [/later adds are stored untrusted whatever their label/, 'later adds are stored untrusted'], [/compaction, hand-off/, 'derived contexts start tainted'], [/`Context\(derived_from=old\)` keeps the pause/, 'derived_from keeps the pause'], [/non-`Context` source counts as tainted/, 'non-Context source counts as tainted'], [/web pages/i, 'web pages untrusted'], [/other agents' output/i, "other agents' output untrusted"], [/unknown sources/i, 'unknown sources untrusted'], [/items\.append\\\|items\.push/, 'grep for appends outside Context.add'], [/later `TRUSTED` add stays untrusted/, 'a later TRUSTED add stays untrusted'], [/derived from a tainted or unknown source is tainted/, 'derived contexts are tainted']]) assert.ok(re.test(s1), `Addendum 2: Step 1 lost: ${label}`);
-    for (const [re, label] of [[/no flag counts as side-effect/i, 'no flag counts as side-effect'], [/`gate_tool_call` before every call/, 'gate_tool_call before every call'], [/Tainted context plus side-effect tool: deny/, 'tainted plus side-effect: deny'], [/`always_approve`/, 'always_approve'], [/`approval_granted` comes from your approval service, not the model/, 'approval_granted from the approval service'], [/Errors deny; a log line is not a restriction/, 'Errors deny; a log line is not a restriction'], [/`dispatch` on the same context/, 'dispatch on the same context'], [/never replaces them/, 'approval never replaces ownership, state rules and limits'], [/unapproved `send_reply` raises `ToolDenied`/, 'verification: unapproved send_reply raises ToolDenied']]) assert.ok(re.test(s2), `Addendum 2: Step 2 lost: ${label}`);
+    for (const [re, label] of [[/no flag counts as side-effect/i, 'no flag counts as side-effect'], [/`gate_tool_call` before every call/, 'gate_tool_call before every call'], [/Tainted context plus side-effect tool: deny/, 'tainted plus side-effect: deny'], [/`always_approve`/, 'always_approve'], [/`approval_granted` comes from your approval service, not the model/, 'approval_granted from the approval service'], [/Errors deny; a log line is not a restriction/, 'Errors deny; a log line is not a restriction'], [/`dispatch` on the same context/, 'dispatch on the same context'], [/never replaces them/, 'approval never replaces ownership, state rules and limits'], [/unapproved `send_reply` is denied or held with the question in the reply; the tool never runs/, 'verification: unapproved send_reply is denied or held with the question in the reply']]) assert.ok(re.test(s2), `Addendum 2: Step 2 lost: ${label}`);
   }],
-  ['addendum 2: Python example: structured user-scoped result does not taint; free text taints and denies a side-effect tool', () => {
+  ['addendum 2 and 4: Python example: structured user-scoped result does not taint; free text taints and holds a side-effect tool with the question in the reply', () => {
     if (!h.hasPython3()) { console.log('SKIPPED Python example run (python3 not found)'); return; }
     assert.deepStrictEqual(runExample('python'), EXPECTED, 'Addendum 2: Python example behaviour');
   }],

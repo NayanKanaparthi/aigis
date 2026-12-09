@@ -1,3 +1,3 @@
 """aigis-cli: AI governance guardrails for coding agents."""
 
-__version__ = "3.2.0"
+__version__ = "4.0.0"

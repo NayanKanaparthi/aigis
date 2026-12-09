@@ -18,7 +18,7 @@ const program = new Command();
 program
   .name('aigis')
   .description('AI governance guardrails for coding agents')
-  .version('3.2.0');
+  .version('4.0.0');
 
 // ============================================================
 // aigis classify

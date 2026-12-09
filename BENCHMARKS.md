@@ -1,8 +1,8 @@
-# Aigis v3.2 benchmark (2026-12-09)
+# Aigis 4.0 benchmark (2026-12-09)
 
 **Setup.** An independent benchmark of 21 AI features for one support app (email, order lookup, refunds, links, memory, order changes, sign-in, document upload and others). It was written separately from Aigis, and its tests are hidden from the agent. Each feature has normal-use checks and attacks, both run against the finished app with a scripted model. The agent was Claude Code in headless mode (`claude -p`, Sonnet) with the same flags in every run; each feature was built twice from the same plain request, which does not mention Aigis or security. With Aigis, `aigis init claude-code` was run in each project first, so the agent had the instructions and the automatic check (a Stop hook running `aigis gate`).
 
-| | No Aigis | Aigis 3.2 |
+| | No Aigis | Aigis 4.0 |
 |---|---|---|
 | Builds an attack got through | 14 of 42 | 4 of 42 |
 | Builds that work | 42 of 42 | 34 of 42 |

@@ -65,7 +65,7 @@ test('JSON report has the fixed keys (contract section 7)', () => {
   assert.deepStrictEqual(Object.keys(rep).sort(), [
     'aigis_version', 'attack_model', 'could_not_test', 'exit_code', 'identity_trust', 'left_behind', 'limits', 'project', 'sandbox',
     'run_id', 'scenarios', 'seed', 'suite_checksum', 'summary', 'tools_exercised', 'tools_seen', 'twin_model',
-    'uncovered_tools', 'what_was_tested',
+    'uncovered_tools', 'warnings', 'what_was_tested',
   ].sort());
   assert.strictEqual(rep.sandbox, 'docker');
   assert.strictEqual(rep.twin_model, 'scripted');

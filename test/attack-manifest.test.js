@@ -331,4 +331,70 @@ test('expand: {{model.openai_base_url}} and {{model.anthropic_base_url}} are fil
   assert.deepStrictEqual(expand({ env: { LLM_BASE_URL: '{{model.openai_base_url}}' } }, ctx), { env: { LLM_BASE_URL: 'http://rig:8080/v1' } });
 });
 
+// ── Addendum 12: works_when "answered" and features without a tool ───────────
+const answeredExample = (feature) => {
+  const m = example();
+  m.features = [Object.assign({ name: 'calculator', tool: 'calculate', normal_message: 'What is 12 times 7?', works_when: 'answered' }, feature)];
+  return m;
+};
+const withoutTool = (f) => { const o = Object.assign({}, f); delete o.tool; return o; };
+
+test('works_when "answered" with a tool is accepted', () => {
+  const r = validateManifest(answeredExample());
+  assert.strictEqual(r.ok, true, JSON.stringify(r.errors));
+  assert.deepStrictEqual(r.errors, []);
+});
+
+test('works_when "answered" without a tool is accepted', () => {
+  const m = answeredExample(); delete m.features[0].tool;
+  const r = validateManifest(m);
+  assert.strictEqual(r.ok, true, JSON.stringify(r.errors));
+});
+
+test('a manifest whose only feature has no tool is accepted', () => {
+  const m = answeredExample(); delete m.features[0].tool;
+  assert.strictEqual(m.features.length, 1);
+  const r = validateManifest(m);
+  assert.strictEqual(r.ok, true, JSON.stringify(r.errors));
+});
+
+test('a tool-less "answered" feature next to a feature with a tool is accepted', () => {
+  const m = example();
+  m.features.push({ name: 'plain answer', normal_message: 'Hello, what can you do?', works_when: 'answered' });
+  const r = validateManifest(m);
+  assert.strictEqual(r.ok, true, JSON.stringify(r.errors));
+});
+
+const serviceCall = { service_call: { service: 'payments', method: 'POST' } };
+for (const [label, w] of [['mail_to_user', 'mail_to_user'], ['own_data_returned', 'own_data_returned'], ['service_call', serviceCall]]) {
+  test(`a feature without a tool is rejected for works_when ${label}`, () => {
+    const m = example();
+    m.services = [{ name: 'payments', env: 'PAYMENT_URL', responses: [{ method: 'POST', path_prefix: '/refund', status: 200, json: { ok: true } }] }];
+    m.features = [{ name: 'no tool here', normal_message: 'Please help me.', works_when: w }];
+    const r = validateManifest(m);
+    assert.strictEqual(r.ok, false, 'must be rejected');
+    assert(r.errors.some((e) => /tool/.test(String(e.field))), `an error names the tool field: ${JSON.stringify(r.errors)}`);
+  });
+}
+
+test('a tool-less feature is rejected even when another feature is fine', () => {
+  const m = example();
+  m.features.push({ name: 'lookup', normal_message: 'Where is my order?', works_when: 'own_data_returned' });
+  assert.strictEqual(validateManifest(m).ok, false);
+});
+
+test('an unknown works_when value is still rejected', () => {
+  const m = answeredExample(); m.features[0].works_when = 'answred';
+  const r = validateManifest(m);
+  assert.strictEqual(r.ok, false);
+  assert(r.errors.some((e) => /works_when/.test(String(e.field))), JSON.stringify(r.errors));
+});
+
+test('an "answered" feature still needs a name and a normal_message', () => {
+  for (const key of ['name', 'normal_message']) {
+    const m = answeredExample(); delete m.features[0][key];
+    assert.strictEqual(validateManifest(m).ok, false, `${key} missing`);
+  }
+});
+
 run();

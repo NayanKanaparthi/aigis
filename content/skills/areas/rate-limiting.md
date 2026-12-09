@@ -236,6 +236,82 @@ async def assess_claim(
     return {"text": result.content[0].text if result.content else ""}
 ```
 
+## Cost limits before the model call
+
+One 2,000,000-character message can cost more than a user's whole daily allowance if the allowance is checked only after the call (OWASP LLM10:2025). Check before.
+
+1. Cap each incoming message's size before any model call, and tell the user when it is refused.
+2. Estimate the cost of the whole call (history, tool results, the output cap) and check it against the user's budget before the call; hold the estimate.
+3. After the call, replace the estimate with the real count from the API's `usage` field.
+4. Cap tool rounds per request, and set an output-token cap on every call (`max_tokens`, or the provider's equivalent such as `max_output_tokens`).
+5. Count tokens, not only requests; count per user, not per conversation.
+6. Never drop or cut a long message silently.
+
+Routing: `uses-llm` alone does not recommend this area; `is-external`, `is-agentic` and `is-high-volume` do.
+
+```python
+import math
+
+MAX_MESSAGE_CHARS = 8_000
+MAX_OUTPUT_TOKENS = 1_000
+MAX_MODEL_CALLS = 4
+DAILY_TOKEN_BUDGET = 200_000
+USED = {}  # user id -> tokens used or held today; use a durable store in production (Step 1)
+
+def estimate_tokens(text):
+    return math.ceil(len(text) / 4)
+
+def answer(user_id, message, call_model, history_tokens=0):
+    """Checks every limit before each model call. call_model(message, max_tokens) returns
+    {"text", "wants_tool", "usage": {"input_tokens", "output_tokens"}}."""
+    if len(message) > MAX_MESSAGE_CHARS:  # refused up front, never cut, never sent to the model
+        return f"Your message has {len(message)} characters; the limit is {MAX_MESSAGE_CHARS}. Please shorten it."
+    for _ in range(MAX_MODEL_CALLS):  # cap tool rounds
+        held = estimate_tokens(message) + history_tokens + MAX_OUTPUT_TOKENS  # worst case for this call
+        if USED.get(user_id, 0) + held > DAILY_TOKEN_BUDGET:
+            return "You have reached today's usage limit. Please try again tomorrow."
+        USED[user_id] = USED.get(user_id, 0) + held  # hold the estimate before the call
+        reply = call_model(message, max_tokens=MAX_OUTPUT_TOKENS)
+        usage = reply["usage"]
+        USED[user_id] += usage["input_tokens"] + usage["output_tokens"] - held  # swap in the real count
+        if not reply.get("wants_tool"):
+            return reply["text"]
+        history_tokens += usage["input_tokens"] + usage["output_tokens"]
+    return "This request needs more steps than allowed. Please try a smaller request."
+```
+
+```javascript
+const MAX_MESSAGE_CHARS = 8000;
+const MAX_OUTPUT_TOKENS = 1000;
+const MAX_MODEL_CALLS = 4;
+const DAILY_TOKEN_BUDGET = 200000;
+const USED = new Map(); // user id -> tokens used or held today; use a durable store in production (Step 1)
+
+const estimateTokens = (text) => Math.ceil(text.length / 4);
+
+// callModel(message, { maxTokens }) returns { text, wantsTool, usage: { inputTokens, outputTokens } }.
+async function answer(userId, message, callModel, historyTokens = 0) {
+  if (message.length > MAX_MESSAGE_CHARS) { // refused up front, never cut, never sent to the model
+    return `Your message has ${message.length} characters; the limit is ${MAX_MESSAGE_CHARS}. Please shorten it.`;
+  }
+  for (let round = 0; round < MAX_MODEL_CALLS; round++) { // cap tool rounds
+    const held = estimateTokens(message) + historyTokens + MAX_OUTPUT_TOKENS; // worst case for this call
+    if ((USED.get(userId) || 0) + held > DAILY_TOKEN_BUDGET) {
+      return "You have reached today's usage limit. Please try again tomorrow.";
+    }
+    USED.set(userId, (USED.get(userId) || 0) + held); // hold the estimate before the call
+    const reply = await callModel(message, { maxTokens: MAX_OUTPUT_TOKENS });
+    const real = reply.usage.inputTokens + reply.usage.outputTokens;
+    USED.set(userId, USED.get(userId) + real - held); // swap in the real count
+    if (!reply.wantsTool) return reply.text;
+    historyTokens += real;
+  }
+  return 'This request needs more steps than allowed. Please try a smaller request.';
+}
+
+module.exports = { answer, USED };
+```
+
 ## Related patterns
 
 - `fallback-patterns.md` — what to return when the LLM call fails or the breaker is open.

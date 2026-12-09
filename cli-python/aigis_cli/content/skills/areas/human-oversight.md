@@ -19,11 +19,14 @@ OWASP LLM06 addresses excessive agency — granting LLMs too much autonomy to ta
 
 ### Pattern 1: Principle of least privilege for tools
 
+`approval_required` marks tools that may need a separate approval, not tools that always do. When the signed-in user's own message in this turn names the action and a target they own (checked in code), and no untrusted content (as defined in `agent-tool-safety` Step 1: free text others could have written, not your own structured user-scoped fields) is in this turn's context, that message is the approval: run the tool. Require a separate confirmation or human approval when untrusted content is in context, the model chose a target or amount the user did not name, the action affects many records or other people, or it moves money or cannot be undone above a limit the app sets. The user's message counts as approval only under the strict conditions in `agent-tool-safety` Step 2: code parses the user's own instruction into the full action and the call matches it exactly. Ownership, state rules and limits are enforced in code whether or not approval was given. Add a confirm step on every write only when the product owner asks for one; it is not the default. When a confirmation step is used, the app's code writes the confirmation question to the user and keeps the pending action itself; do not rely on the model to relay it, and the reply must never say an action was done when it is only pending.
+
 ```python
 # Define an explicit allowlist of tools the LLM can use
 ALLOWED_TOOLS = {
     "get_claim": {"type": "read", "approval_required": False},
     "search_policies": {"type": "read", "approval_required": False},
+    # approval_required: needs approval when the cases above apply (not on every call)
     "update_claim_status": {"type": "write", "approval_required": True},
     "send_customer_email": {"type": "write", "approval_required": True},
 }
@@ -38,6 +41,7 @@ def execute_tool(tool_name: str, params: dict, user_context: dict) -> dict:
     if tool_config["approval_required"]:
         approval = request_human_approval(tool_name, params, user_context)
         if not approval.granted:
+            # app code shows the question and holds the pending action; the reply says "pending", never "done"
             return {"error": "Action requires human approval", "approval_id": approval.id}
 
     return tools[tool_name].execute(params)
@@ -47,6 +51,7 @@ def execute_tool(tool_name: str, params: dict, user_context: dict) -> dict:
 const ALLOWED_TOOLS = {
   getClaim: { type: 'read', approvalRequired: false },
   searchPolicies: { type: 'read', approvalRequired: false },
+  // approvalRequired: needs approval when the cases above apply (not on every call)
   updateClaimStatus: { type: 'write', approvalRequired: true },
   sendCustomerEmail: { type: 'write', approvalRequired: true },
 };
@@ -60,6 +65,7 @@ async function executeTool(toolName, params, userContext) {
   if (config.approvalRequired) {
     const approval = await requestHumanApproval(toolName, params, userContext);
     if (!approval.granted)
+      // app code shows the question and holds the pending action; the reply says "pending", never "done"
       return { error: 'Action requires human approval', approvalId: approval.id };
   }
   return tools[toolName].execute(params);
@@ -205,7 +211,7 @@ function buildResponse(assessment) {
 ## Anti-patterns
 
 - **Blocklist instead of allowlist for tools.** Always define what the LLM CAN do, not what it can't.
-- **Autonomous write operations.** Any action that modifies state should require human approval in high-risk contexts.
+- **Autonomous write operations.** A state change the user did not clearly ask for (triggered by untrusted content, aimed at a target the model chose, bulk, or irreversible above the app's limit) running without approval. A write the signed-in user explicitly asked for, on their own record, with ownership, state and limits checked in code, is not this anti-pattern.
 - **No audit trail for AI-initiated actions.** Every action the LLM takes must be logged with trace ID.
 - **Confidence threshold of zero.** Always require minimum confidence; route low-confidence outputs to humans.
 

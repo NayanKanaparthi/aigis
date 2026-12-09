@@ -2,7 +2,7 @@
 
 const { Command } = require('commander');
 const chalk = require('chalk');
-const { classify } = require('../lib/classify');
+const { classify, ALL_TRAITS } = require('../lib/classify');
 const { get, getTemplate, getAuditScan, getWorkflow, listWorkflows, getInfra, listInfras } = require('../lib/fetch');
 const { buildBrief, buildList, BriefTooLargeError } = require('../lib/build');
 const { getUserJurisdictions, filterAreasByJurisdiction } = require('../lib/jurisdiction');
@@ -18,7 +18,7 @@ const program = new Command();
 program
   .name('aigis')
   .description('AI governance guardrails for coding agents')
-  .version('3.1.0');
+  .version('4.0.0');
 
 // ============================================================
 // aigis classify
@@ -31,10 +31,11 @@ program
   .option('--confirm <ids>', 'Comma-separated low-confidence suggestion IDs to confirm (no interactive prompt)')
   .option('--reject <ids>', 'Comma-separated low-confidence suggestion IDs to reject (no interactive prompt)')
   .option('--jurisdiction <codes>', 'Comma-separated jurisdiction codes (eu, us-regulated, global). Adds the matching jurisdiction-* traits to your set, overriding resolver detection.')
+  .option('--scan <dir>', 'Read the code in <dir> with a parser (offline, no AI) and add any trait it finds evidence for. Evidence only adds traits; only <dir>/.aigisrc.json "removed_traits" can remove one.')
   .argument('[description]', 'Natural language description (resolved via content/resolvers/triggers.json)')
   .action(async (description, opts) => {
     // Three modes: --traits only, description only, both (additive).
-    if (!opts.traits && !description) {
+    if (!opts.traits && !description && !opts.scan) {
       console.error(chalk.red('Provide --traits, a quoted description, or both.'));
       console.log(chalk.dim('Example: aigis classify --traits uses-llm,processes-pii'));
       console.log(chalk.dim('Example: aigis classify "customer chatbot with RAG"'));
@@ -78,7 +79,28 @@ program
     const jurisdictionTraits = opts.jurisdiction
       ? opts.jurisdiction.split(',').map((s) => s.trim()).filter(Boolean).map((c) => `jurisdiction-${c}`)
       : [];
-    const finalTraits = [...new Set([...resolved.final_traits, ...traitsFromFlag, ...jurisdictionTraits])].sort();
+    let finalTraits = [...new Set([...resolved.final_traits, ...traitsFromFlag, ...jurisdictionTraits])].sort();
+
+    // Trait scan (--scan <dir>): evidence from the parsed code can add traits.
+    // Only the project's .aigisrc.json "removed_traits" can take one out.
+    // Loaded lazily so classify without --scan never touches the parser.
+    let scanResult = null;
+    if (opts.scan) {
+      const scanLib = require('../lib/scan');
+      try {
+        const removed = scanLib.readRemovedTraits(require('path').resolve(opts.scan), ALL_TRAITS);
+        const facts = await scanLib.scanDirectory(opts.scan);
+        const resolvedScan = scanLib.resolveTraits(facts, finalTraits, removed);
+        finalTraits = resolvedScan.finalTraits;
+        scanResult = resolvedScan.scan;
+      } catch (e) {
+        if (e instanceof scanLib.ScanError || e instanceof scanLib.ScanParserError) {
+          console.error(chalk.red(`aigis classify --scan failed: ${e.message}`));
+          process.exit(1);
+        }
+        throw e;
+      }
+    }
 
     // Build a resolver report for transparency (in both JSON and text modes when description was given)
     const resolverReport = description ? {
@@ -91,12 +113,15 @@ program
     } : null;
 
     if (finalTraits.length === 0) {
-      const msg = 'No traits resolved from description or --traits flag.';
+      const msg = scanResult
+        ? 'No traits resolved from description, --traits flag or the code scan.'
+        : 'No traits resolved from description or --traits flag.';
       if (jsonMode) {
-        console.log(JSON.stringify({ error: msg, resolver: resolverReport }, null, 2));
+        console.log(JSON.stringify(scanResult ? { error: msg, resolver: resolverReport, scan: scanResult } : { error: msg, resolver: resolverReport }, null, 2));
       } else {
         console.error(chalk.red(msg));
         console.log(chalk.dim('Run "aigis traits" to see available traits.\n'));
+        if (scanResult) console.log(require('../lib/scan').formatScanText(scanResult, chalk));
       }
       process.exit(1);
     }
@@ -121,6 +146,7 @@ program
     };
 
     if (resolverReport) result.resolver = resolverReport;
+    if (scanResult) result.scan = scanResult;
 
     if (jsonMode) {
       console.log(JSON.stringify(result, null, 2));
@@ -200,6 +226,10 @@ program
     console.log(chalk.bold('\nSuggested workflow:'));
     console.log(chalk.green('  aigis workflow fastapi-llm'));
     console.log(chalk.dim('  (canonical file layout + wiring contracts; see `aigis workflow --list` for others)'));
+
+    if (scanResult) {
+      console.log(require('../lib/scan').formatScanText(scanResult, chalk));
+    }
   });
 
 // ============================================================
@@ -912,5 +942,70 @@ async function promptLowConfidence(detection) {
   console.log('');
   return decisions;
 }
+
+// ============================================================
+// aigis attack
+// ============================================================
+program
+  .command('attack')
+  .description('Run the app in Docker against AIGIS stand-ins and test that its code stops harm even when the model is fully fooled')
+  .argument('[dir]', 'Project folder holding aigis.attack.json', '.')
+  .option('--json', 'Output the report as JSON')
+  .option('--seed <n>', 'Seed for the test users and attack values', '1')
+  .option('--twin <mode>', 'Normal-use check: real (default) or scripted', 'real')
+  .option('--scenario <id>', 'Run only this scenario (repeatable)', (v, prev) => prev.concat(v), [])
+  .option('--keep', 'Keep the last app container and its log for debugging')
+  .option('--example', 'Print an example aigis.attack.json with notes, then exit (no Docker needed)')
+  .action(async (dir, opts) => {
+    if (opts.example) {
+      process.stdout.write(require('../lib/attack/example').exampleText());
+      return;
+    }
+    const { runAttack } = require('../lib/attack');
+    const { formatText } = require('../lib/attack/report');
+    if (!['real', 'scripted'].includes(opts.twin)) {
+      console.error(chalk.red('--twin must be "real" or "scripted".'));
+      process.exit(2);
+    }
+    const seed = Number(opts.seed);
+    if (!Number.isInteger(seed)) {
+      console.error(chalk.red('--seed must be a whole number.'));
+      process.exit(2);
+    }
+    const progress = (m) => process.stderr.write(chalk.dim(`  ... ${m}\n`));
+    const report = await runAttack(dir, { seed, twin: opts.twin, scenarios: opts.scenario, keep: !!opts.keep, progress });
+    console.log(opts.json ? JSON.stringify(report, null, 2) : formatText(report));
+    process.exitCode = report.exit_code;
+  });
+
+// ============================================================
+// aigis gate
+// ============================================================
+program
+  .command('gate')
+  .description("Run the AIGIS checks at the end of a coding agent's turn (called by the agent's Stop hook). Prints exactly one JSON object.")
+  .argument('[dir]', 'Project folder (default: found from the hook input)')
+  .option('--hook <agent>', 'Called by an agent hook: claude-code, codex, cursor (stop hook) or cursor-shell (Cursor shell guard). Reads the hook JSON on stdin.')
+  .option('--ci', 'CI mode: fail (exit 1) when an app with AI tools or user data is not attack-tested and passing. Waivers are not accepted.')
+  .option('--retest', 'Run the attack test again even if these exact files could not be tested last time')
+  .option('--waive <reason>', 'Owner override for the current files. Interactive terminal only; asks you to type the project folder name.')
+  .action(async (dir, opts) => {
+    process.exitCode = await require('../lib/gate/cli').main(dir, opts);
+  });
+
+// ============================================================
+// aigis selftest
+// ============================================================
+program
+  .command('selftest')
+  .description('Run the attack test on the bundled sample apps and check that the verdicts are the expected ones')
+  .option('--json', 'Output as JSON')
+  .action(async (opts) => {
+    const { runSelftest, formatSelftest } = require('../lib/attack/selftest');
+    const progress = (m) => process.stderr.write(chalk.dim(`  ... ${m}\n`));
+    const result = await runSelftest({ progress });
+    console.log(opts.json ? JSON.stringify(result, null, 2) : formatSelftest(result));
+    process.exitCode = result.exit_code;
+  });
 
 program.parse();

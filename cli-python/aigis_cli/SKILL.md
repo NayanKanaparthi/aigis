@@ -10,7 +10,7 @@ Aigis ships skills in three layers. Agents load them on demand with the CLI, not
 ## Layers
 
 - **Core skill**: `content/skills/core.md`. `aigis init <ide>` writes it into the agent's rules file. It tells the agent when to use Aigis, the build and audit workflows, how to read verify output, and when to threat-model.
-- **Area skills**: `content/skills/areas/<id>.md`, one per governance area (input-validation, pii-handling, agent-permissions and so on). 21 today, 17 of them with a verify checklist. Loaded by `aigis get <id>` when classify points the agent at that area.
+- **Area skills**: `content/skills/areas/<id>.md`, one per governance area (input-validation, pii-handling, agent-permissions and so on). 22 today, 18 of them with a verify checklist. Loaded by `aigis get <id>` when classify points the agent at that area.
 - **Workflow skills**: `content/skills/workflows/<type>.md`. Loaded by `aigis workflow <type>` after classify identifies the project shape. `fastapi-llm` ships today.
 
 ## How an agent uses Aigis

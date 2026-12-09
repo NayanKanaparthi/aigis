@@ -163,11 +163,17 @@ def cli() -> None:
 @click.option("--confirm", "confirm_str", default=None, help="Comma-separated low-confidence suggestion IDs to confirm")
 @click.option("--reject", "reject_str", default=None, help="Comma-separated low-confidence suggestion IDs to reject")
 @click.option("--jurisdiction", "jurisdiction_str", default=None, help="Comma-separated jurisdiction codes (eu, us-regulated, global). Adds the matching jurisdiction-* traits.")
+@click.option("--scan", "scan_dir", default=None, help="Not available in the Python CLI. The code scan runs in the Node CLI: npx @aigis-ai/cli classify --scan <dir>")
 def classify(description: str | None, traits_str: str | None, as_json: bool,
              confirm_str: str | None, reject_str: str | None,
-             jurisdiction_str: str | None) -> None:
+             jurisdiction_str: str | None, scan_dir: str | None) -> None:
     """Classify an AI system and get recommended governance files."""
     from .keywords import apply_confirmations
+    if scan_dir is not None:
+        # The trait scan (tree-sitter parser) ships in the Node CLI only.
+        _err(_chalk("The code scan (--scan) is only available in the Node CLI, not the Python CLI.", "red"))
+        _err(f"Run it with: npx @aigis-ai/cli classify --scan {scan_dir}")
+        sys.exit(1)
     if not traits_str and not description:
         _err(_chalk("Provide --traits, a quoted description, or both.", "red"))
         _out(_chalk("Example: aigis classify --traits uses-llm,processes-pii", "dim"))
@@ -901,3 +907,42 @@ def traits() -> None:
         console.print(f"  [dim]{group}:[/dim]")
         formatted = ", ".join(f"[cyan]{t}[/cyan]" for t in trait_list)
         console.print(f"  {formatted}\n")
+
+
+# ── attack / selftest (Node CLI only) ───────────────────────────────
+_ATTACK_POINTER = (
+    "`aigis {name}` runs only in the Node CLI (it drives Docker and a stand-in model).\n"
+    "Install it with: npm install -g @aigis-ai/cli\n"
+    "Then run: aigis {name}{rest}"
+)
+
+
+def _point_to_node(name: str, rest: str = "") -> None:
+    click.echo(_ATTACK_POINTER.format(name=name, rest=rest), err=True)
+    sys.exit(2)
+
+
+@cli.command(context_settings={"ignore_unknown_options": True, "allow_extra_args": True})
+@click.argument("args", nargs=-1, type=click.UNPROCESSED)
+def attack(args) -> None:
+    """Attack test. Available in the Node CLI only (prints how to run it)."""
+    _point_to_node("attack", " [dir]")
+
+
+@cli.command(context_settings={"ignore_unknown_options": True, "allow_extra_args": True})
+@click.argument("args", nargs=-1, type=click.UNPROCESSED)
+def gate(args) -> None:
+    """End-of-turn gate for coding agents. Available in the Node CLI only (prints how to run it)."""
+    if "--hook" in args:
+        # Called by an agent's Stop hook: never exit 2 (the agent would treat it as a block). Say so and let it finish.
+        click.echo(_ATTACK_POINTER.format(name="gate", rest=" [dir]"), err=True)
+        click.echo(json.dumps({"systemMessage": "AIGIS: the gate did not run because this aigis is the Python one, and `aigis gate` runs only in the Node CLI (npm install -g @aigis-ai/cli). Nothing was checked this turn."}))
+        sys.exit(0)
+    _point_to_node("gate", " [dir]")
+
+
+@cli.command(context_settings={"ignore_unknown_options": True, "allow_extra_args": True})
+@click.argument("args", nargs=-1, type=click.UNPROCESSED)
+def selftest(args) -> None:
+    """Attack-test selftest. Available in the Node CLI only (prints how to run it)."""
+    _point_to_node("selftest")

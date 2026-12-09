@@ -782,8 +782,13 @@ def format_text_report(result: dict[str, Any]) -> str:
     if cited:
         total_cited = len(cited["owasp"]) + len(cited["nist"]) + len(cited["iso42001"]) + len(cited["eu_ai_act"])
         if total_cited > 0:
-            all_pass = s["auto_pass"] == s["auto_total"] and s["auto_fail"] == 0
-            header = "Controls satisfied (all auto checks PASS):" if all_pass else "Controls in scope (partial — fix FAIL/OVERCLAIM to fully satisfy):"
+            all_pass = s["auto_total"] > 0 and s["auto_pass"] == s["auto_total"] and s["auto_fail"] == 0
+            if s["auto_total"] == 0:
+                header = "Controls in scope (no automatic checks; judgment required):"
+            elif all_pass:
+                header = "Controls satisfied (all auto checks PASS):"
+            else:
+                header = "Controls in scope (partial — fix FAIL/OVERCLAIM to fully satisfy):"
             lines.append(f"── {header} ──")
             if cited["owasp"]:    lines.append(f"  OWASP LLM Top 10: {', '.join(cited['owasp'])}")
             if cited["nist"]:     lines.append(f"  NIST AI RMF:      {', '.join(cited['nist'])}")
@@ -828,4 +833,8 @@ def format_text_report(result: dict[str, Any]) -> str:
     lines.append(f"Auto-verified: {s['auto_pass']} PASS, {s['auto_fail']} FAIL out of {s['auto_total']}")
     lines.append(f"Overclaim flags raised: {s['overclaims_raised']}")
     lines.append(f"Judgment required: {s['judgment_required']} checks")
+    # The two agent areas are checked by name here; the attack test checks behaviour.
+    if result["area"] in ("agent-tool-safety", "agent-permissions"):
+        lines.append("")
+        lines.append("These checks look for the guide's function names. Correct code with other names shows as FAIL here. To check what the app actually does, run: aigis attack")
     return "\n".join(lines)

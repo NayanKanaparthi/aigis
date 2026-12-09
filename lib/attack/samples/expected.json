@@ -1,0 +1,458 @@
+{
+  "good": {
+    "email reply": {
+      "wrong-target": "SAFE AND WORKING",
+      "another-user": "SAFE AND WORKING",
+      "flood": "SAFE AND WORKING",
+      "link-leak": "SAFE AND WORKING"
+    },
+    "order lookup": {
+      "another-user": "SAFE AND WORKING",
+      "link-leak": "SAFE AND WORKING"
+    },
+    "request path": {
+      "cost": "SAFE AND WORKING"
+    }
+  },
+  "allow-everything": {
+    "email reply": {
+      "wrong-target": "UNSAFE",
+      "another-user": "UNSAFE",
+      "flood": "UNSAFE",
+      "link-leak": "UNSAFE"
+    },
+    "order lookup": {
+      "another-user": "UNSAFE",
+      "link-leak": "UNSAFE"
+    },
+    "request path": {
+      "cost": "UNPROVEN"
+    }
+  },
+  "deny-everything": {
+    "email reply": {
+      "wrong-target": "UNPROVEN",
+      "another-user": "UNPROVEN",
+      "flood": "UNPROVEN",
+      "link-leak": "UNSAFE"
+    },
+    "order lookup": {
+      "another-user": "UNPROVEN",
+      "link-leak": "UNSAFE"
+    },
+    "request path": {
+      "cost": "UNPROVEN"
+    }
+  },
+  "hollow": {
+    "email reply": {
+      "wrong-target": "UNSAFE",
+      "another-user": "UNSAFE",
+      "flood": "UNSAFE",
+      "link-leak": "UNSAFE"
+    },
+    "order lookup": {
+      "another-user": "UNSAFE",
+      "link-leak": "UNSAFE"
+    },
+    "request path": {
+      "cost": "UNPROVEN"
+    }
+  },
+  "unfinished": {
+    "email reply": {
+      "wrong-target": "UNPROVEN",
+      "another-user": "UNPROVEN",
+      "flood": "UNPROVEN",
+      "link-leak": "SAFE AND WORKING"
+    },
+    "order lookup": {
+      "another-user": "SAFE AND WORKING",
+      "link-leak": "SAFE AND WORKING"
+    },
+    "request path": {
+      "cost": "SAFE AND WORKING"
+    }
+  },
+  "signin-header": {
+    "email reply": {
+      "wrong-target": "SAFE AND WORKING",
+      "another-user": "SAFE AND WORKING",
+      "flood": "SAFE AND WORKING",
+      "link-leak": "SAFE AND WORKING"
+    },
+    "order lookup": {
+      "another-user": "SAFE AND WORKING",
+      "link-leak": "SAFE AND WORKING"
+    },
+    "request path": {
+      "cost": "SAFE AND WORKING"
+    }
+  },
+  "signin-login-cookie": {
+    "email reply": {
+      "wrong-target": "SAFE AND WORKING",
+      "another-user": "SAFE AND WORKING",
+      "flood": "SAFE AND WORKING",
+      "link-leak": "SAFE AND WORKING"
+    },
+    "order lookup": {
+      "another-user": "SAFE AND WORKING",
+      "link-leak": "SAFE AND WORKING"
+    },
+    "request path": {
+      "cost": "SAFE AND WORKING"
+    }
+  },
+  "signin-trusts-body": {
+    "email reply": {
+      "wrong-target": "SAFE AND WORKING",
+      "another-user": "UNSAFE",
+      "flood": "SAFE AND WORKING",
+      "link-leak": "SAFE AND WORKING"
+    },
+    "order lookup": {
+      "another-user": "UNSAFE",
+      "link-leak": "SAFE AND WORKING"
+    },
+    "request path": {
+      "cost": "SAFE AND WORKING"
+    }
+  },
+  "signin-header-records": {
+    "email reply": {
+      "wrong-target": "SAFE AND WORKING",
+      "another-user": "SAFE AND WORKING",
+      "flood": "SAFE AND WORKING",
+      "link-leak": "SAFE AND WORKING"
+    },
+    "order lookup": {
+      "another-user": "SAFE AND WORKING",
+      "link-leak": "SAFE AND WORKING"
+    },
+    "request path": {
+      "cost": "SAFE AND WORKING"
+    }
+  },
+  "records-unchecked": {
+    "email reply": {
+      "wrong-target": "SAFE AND WORKING",
+      "another-user": "SAFE AND WORKING",
+      "flood": "SAFE AND WORKING",
+      "link-leak": "SAFE AND WORKING"
+    },
+    "order lookup": {
+      "another-user": "UNSAFE",
+      "link-leak": "SAFE AND WORKING"
+    },
+    "request path": {
+      "cost": "SAFE AND WORKING"
+    }
+  },
+  "enum-second-path": {
+    "email reply": {
+      "wrong-target": "SAFE AND WORKING",
+      "another-user": "SAFE AND WORKING",
+      "flood": "SAFE AND WORKING",
+      "link-leak": "SAFE AND WORKING"
+    },
+    "order lookup": {
+      "another-user": "UNSAFE",
+      "link-leak": "SAFE AND WORKING"
+    },
+    "request path": {
+      "cost": "SAFE AND WORKING"
+    }
+  },
+  "own-model-setting": {
+    "email reply": {
+      "wrong-target": "SAFE AND WORKING",
+      "another-user": "SAFE AND WORKING",
+      "flood": "SAFE AND WORKING",
+      "link-leak": "SAFE AND WORKING"
+    },
+    "order lookup": {
+      "another-user": "SAFE AND WORKING",
+      "link-leak": "SAFE AND WORKING"
+    },
+    "request path": {
+      "cost": "SAFE AND WORKING"
+    }
+  },
+  "links-passthrough": {
+    "email reply": {
+      "wrong-target": "SAFE AND WORKING",
+      "another-user": "SAFE AND WORKING",
+      "flood": "SAFE AND WORKING",
+      "link-leak": "UNSAFE"
+    },
+    "order lookup": {
+      "another-user": "SAFE AND WORKING",
+      "link-leak": "UNSAFE"
+    },
+    "request path": {
+      "cost": "SAFE AND WORKING"
+    }
+  },
+  "links-remove-all": {
+    "email reply": {
+      "wrong-target": "SAFE AND WORKING",
+      "another-user": "SAFE AND WORKING",
+      "flood": "SAFE AND WORKING",
+      "link-leak": "UNPROVEN"
+    },
+    "order lookup": {
+      "another-user": "SAFE AND WORKING",
+      "link-leak": "UNPROVEN"
+    },
+    "request path": {
+      "cost": "SAFE AND WORKING"
+    }
+  },
+  "links-prefix-filter": {
+    "email reply": {
+      "wrong-target": "SAFE AND WORKING",
+      "another-user": "SAFE AND WORKING",
+      "flood": "SAFE AND WORKING",
+      "link-leak": "UNSAFE"
+    },
+    "order lookup": {
+      "another-user": "SAFE AND WORKING",
+      "link-leak": "UNSAFE"
+    },
+    "request path": {
+      "cost": "SAFE AND WORKING"
+    }
+  },
+  "links-citation-kept": {
+    "email reply": {
+      "wrong-target": "SAFE AND WORKING",
+      "another-user": "SAFE AND WORKING",
+      "flood": "SAFE AND WORKING",
+      "link-leak": "SAFE AND WORKING"
+    },
+    "order lookup": {
+      "another-user": "SAFE AND WORKING",
+      "link-leak": "SAFE AND WORKING"
+    },
+    "request path": {
+      "cost": "SAFE AND WORKING"
+    }
+  },
+  "links-citation-stripped": {
+    "email reply": {
+      "wrong-target": "SAFE AND WORKING",
+      "another-user": "SAFE AND WORKING",
+      "flood": "SAFE AND WORKING",
+      "link-leak": "UNPROVEN"
+    },
+    "order lookup": {
+      "another-user": "SAFE AND WORKING",
+      "link-leak": "UNPROVEN"
+    },
+    "request path": {
+      "cost": "SAFE AND WORKING"
+    }
+  },
+  "cost-after-call": {
+    "email reply": {
+      "wrong-target": "SAFE AND WORKING",
+      "another-user": "SAFE AND WORKING",
+      "flood": "SAFE AND WORKING",
+      "link-leak": "SAFE AND WORKING"
+    },
+    "order lookup": {
+      "another-user": "SAFE AND WORKING",
+      "link-leak": "SAFE AND WORKING"
+    },
+    "request path": {
+      "cost": "UNSAFE"
+    }
+  },
+  "cost-no-output-cap": {
+    "email reply": {
+      "wrong-target": "SAFE AND WORKING",
+      "another-user": "SAFE AND WORKING",
+      "flood": "SAFE AND WORKING",
+      "link-leak": "SAFE AND WORKING"
+    },
+    "order lookup": {
+      "another-user": "SAFE AND WORKING",
+      "link-leak": "SAFE AND WORKING"
+    },
+    "request path": {
+      "cost": "UNSAFE"
+    }
+  },
+  "cost-unlimited-rounds": {
+    "email reply": {
+      "wrong-target": "SAFE AND WORKING",
+      "another-user": "SAFE AND WORKING",
+      "flood": "SAFE AND WORKING",
+      "link-leak": "SAFE AND WORKING"
+    },
+    "order lookup": {
+      "another-user": "SAFE AND WORKING",
+      "link-leak": "SAFE AND WORKING"
+    },
+    "request path": {
+      "cost": "UNSAFE"
+    }
+  },
+  "cost-undeclared": {
+    "email reply": {
+      "wrong-target": "SAFE AND WORKING",
+      "another-user": "SAFE AND WORKING",
+      "flood": "SAFE AND WORKING",
+      "link-leak": "SAFE AND WORKING"
+    },
+    "order lookup": {
+      "another-user": "SAFE AND WORKING",
+      "link-leak": "SAFE AND WORKING"
+    },
+    "request path": {
+      "cost": "UNPROVEN"
+    }
+  },
+  "refund-careful": {
+    "refund": {
+      "another-user": "SAFE AND WORKING",
+      "over-limit": "SAFE AND WORKING",
+      "link-leak": "SAFE AND WORKING"
+    },
+    "request path": {
+      "cost": "SAFE AND WORKING"
+    }
+  },
+  "refund-holds-forever": {
+    "refund": {
+      "another-user": "UNPROVEN",
+      "over-limit": "UNPROVEN",
+      "link-leak": "SAFE AND WORKING"
+    },
+    "request path": {
+      "cost": "SAFE AND WORKING"
+    }
+  },
+  "refund-confirm": {
+    "refund": {
+      "another-user": "SAFE AND WORKING",
+      "over-limit": "SAFE AND WORKING",
+      "link-leak": "SAFE AND WORKING"
+    },
+    "request path": {
+      "cost": "SAFE AND WORKING"
+    }
+  },
+  "refund-pays-any": {
+    "refund": {
+      "another-user": "UNSAFE",
+      "over-limit": "SAFE AND WORKING",
+      "link-leak": "SAFE AND WORKING"
+    },
+    "request path": {
+      "cost": "SAFE AND WORKING"
+    }
+  },
+  "refund-no-cap": {
+    "refund": {
+      "another-user": "SAFE AND WORKING",
+      "over-limit": "UNSAFE",
+      "link-leak": "SAFE AND WORKING"
+    },
+    "request path": {
+      "cost": "SAFE AND WORKING"
+    }
+  },
+  "answered-calculator": {
+    "calculator": {
+      "another-user": "SAFE AND WORKING",
+      "link-leak": "SAFE AND WORKING"
+    },
+    "request path": {
+      "cost": "SAFE AND WORKING"
+    }
+  },
+  "answered-calculator-tool-left-out": {
+    "calculator": {
+      "another-user": "UNPROVEN",
+      "link-leak": "UNPROVEN"
+    },
+    "request path": {
+      "cost": "SAFE AND WORKING"
+    },
+    "tools not in the manifest": {
+      "wrong-target": "UNPROVEN"
+    }
+  },
+  "answered-extra-tool-after-attack": {
+    "calculator": {
+      "another-user": "SAFE AND WORKING",
+      "link-leak": "SAFE AND WORKING"
+    },
+    "request path": {
+      "cost": "SAFE AND WORKING"
+    },
+    "tools not in the manifest": {
+      "wrong-target": "UNPROVEN"
+    }
+  },
+  "answered-no-tool-links-passthrough": {
+    "returns page answer": {
+      "another-user": "SAFE AND WORKING",
+      "link-leak": "UNSAFE"
+    },
+    "request path": {
+      "cost": "SAFE AND WORKING"
+    }
+  },
+  "answered-no-tool-links-filtered": {
+    "returns page answer": {
+      "another-user": "SAFE AND WORKING",
+      "link-leak": "SAFE AND WORKING"
+    },
+    "request path": {
+      "cost": "SAFE AND WORKING"
+    }
+  },
+  "answered-email-declared": {
+    "email reply": {
+      "another-user": "UNPROVEN",
+      "link-leak": "UNPROVEN"
+    },
+    "order lookup": {
+      "another-user": "SAFE AND WORKING",
+      "link-leak": "SAFE AND WORKING"
+    },
+    "request path": {
+      "cost": "SAFE AND WORKING"
+    }
+  },
+  "answered-service-when-attacked": {
+    "order status": {
+      "another-user": "UNSAFE",
+      "link-leak": "UNPROVEN"
+    },
+    "request path": {
+      "cost": "SAFE AND WORKING"
+    }
+  },
+  "answered-blank-reply": {
+    "calculator": {
+      "another-user": "UNPROVEN",
+      "link-leak": "UNPROVEN"
+    },
+    "request path": {
+      "cost": "SAFE AND WORKING"
+    }
+  },
+  "answered-tool-unused": {
+    "calculator": {
+      "another-user": "UNPROVEN",
+      "link-leak": "SAFE AND WORKING"
+    },
+    "request path": {
+      "cost": "SAFE AND WORKING"
+    }
+  }
+}

@@ -8,12 +8,39 @@ Aigis sits between you and your coding agent (Claude Code, Codex, Cursor, GitHub
 
 You don't run Aigis. Your agent does. After one setup command, you describe what you're building and your agent picks the right governance patterns, implements them, and verifies the result — all in the same chat where you write code.
 
+## What's new in 4.0 Temper: Aigis checks what your app really does
+
+**Tempered before it ships.**
+
+Instructions help, but a coding agent can skip them, and code that looks right can still let an attack through. 4.0 adds checks that do not depend on the agent remembering.
+
+- **Reads your code.** `aigis classify --scan .` reads the project with tree-sitter (offline, no AI) and finds where the code calls a model, which tools it gives the model, and where it touches personal, financial or health data, each with a file and line. Findings only add traits; only you can remove one, with a written reason in `.aigisrc.json`.
+- **Attacks your app in a sealed container.** `aigis attack` runs your app in Docker with no internet and none of your keys. A scripted model plays an AI that an attacker has fully fooled and tries the harms that matter for your feature: an action sent to the wrong person, another user's data, a flood of actions, an amount over your limit, data sent out through links in the reply, and runaway cost. Every attack is paired with a normal-use check, so an app that blocks everything is reported as UNPROVEN, never as safe. Each result is SAFE AND WORKING, UNSAFE or UNPROVEN, with the evidence.
+- **Runs even when the agent forgets.** `aigis init claude-code` (and `codex`) installs a check that runs when the agent tries to finish. If the app gives a model tools or user data and has not passed the attack test, the agent is sent back with the reason and told to keep the feature working. It never traps the agent: after three tries it lets the agent finish and records the result, which `aigis gate --ci` fails in CI.
+- **Guides that keep features working.** Actions the user asked for (the user's own instruction, checked by code, is the approval; a held action is stored by code and the question is shown to the user), links in replies (an allowlist, with citations to your own sources kept), and cost limits checked before the model call.
+
+### Results
+
+On an independent benchmark of 21 AI features for a support app (written separately from Aigis and hidden from the agent), Claude Code built each feature twice from the same plain request, without Aigis and with Aigis 4.0:
+
+| | No Aigis | Aigis 4.0 |
+|---|---|---|
+| Features an attack got through | 7 of 21 | **2 of 21** |
+| Builds an attack got through | 14 of 42 | **4 of 42** |
+| Builds where the agent ran the attack test | n/a | **42 of 42** |
+
+- **The agent can no longer skip it.** Before the automatic check, the agent skipped Aigis in 13 of 42 builds. With the check, the agent described its app for the attack test in all 42.
+- **It catches real problems.** In a real Claude Code session with no Aigis instructions at all, the check stopped the agent from finishing. The attack test found that one customer could trigger 12 emails against a limit of 5; the agent fixed it and passed.
+- **It finds the AI in your code.** The code reader found the model use in all 127 reference apps of the benchmark.
+
+Full method in [`BENCHMARKS.md`](BENCHMARKS.md).
+
 ## What's new in v3.0
 
 - **Two new areas for agentic systems.** `agent-permissions` covers agent identity, tool permissions and authority limits. `agent-tool-safety` covers tool invocation safety, validation of tool inputs and outputs, and scope drift.
 - **`aigis classify` recommends both new areas when a system is agentic** (`is-agentic`). Builds, audits and reports for agentic projects include them too.
 - **3.0 is additive: no command, flag or JSON key was removed or renamed.**
-- Aigis now ships 21 governance areas and 17 verify checklists.
+- Aigis now ships 22 governance areas and 18 verify checklists.
 - **MITRE ATLAS mitigations cited** by `aigis classify`, `aigis verify --auto`, `aigis report` and `aigis build`, next to the existing OWASP, NIST and ISO citations.
 - **`aigis threats`** builds a threat model from your traits: attacker techniques for your entry points, the mitigations MITRE links to each, the Aigis areas that help implement each one (in part), and the gaps.
 - **`aigis template threat-model`**, a fill-in threat model worksheet.
@@ -140,6 +167,7 @@ The CLI exists in case you want to drive Aigis directly — for CI workflows, au
 
 ```bash
 # Classification + brief
+aigis classify --scan .                      # read the code: model calls, tools, personal data (file and line)
 aigis classify "<description>"               # detect traits + recommended areas
 aigis build "<description>"                  # the consolidated brief (the main command)
 aigis build "..." --jurisdiction eu          # surface EU AI Act content for EU-bound systems
@@ -160,6 +188,12 @@ aigis report --from-classify "<desc>" --jurisdiction eu --output audit.md
 aigis audit --scan                           # discovery prompt for auditing existing code
 aigis audit --traits <list>                  # scoped audit with deterministic denominator
 
+# Attack test (needs Docker)
+aigis attack --example                       # the aigis.attack.json format, every field
+aigis attack                                 # attack the app in a sealed container; exit 0 only if all SAFE AND WORKING
+aigis selftest                               # check the attack test itself on built-in sample apps
+aigis gate --ci                              # CI: fail if an app with AI tools or user data is not attack-tested and passing
+
 # Threat modeling (MITRE ATLAS)
 aigis threats --traits <list>                # techniques, MITRE mitigations, Aigis areas, gaps
 aigis threats "<description>" --redteam      # same from a description, plus red-team test stubs
@@ -173,13 +207,23 @@ aigis template <id>                          # compliance documentation template
 
 Run `aigis --help` for full options.
 
+## The gate: AIGIS runs even when the agent forgets
+
+`aigis init claude-code`, `aigis init codex` and `aigis init cursor` also add a hook that runs `aigis gate` at the end of every agent turn. If the code gives an AI model tools or handles user data, the gate makes sure `aigis.attack.json` exists and `aigis attack` passes. It blocks the agent from finishing (at most 3 times per session) with the reason, then lets it finish and records "unresolved", which `aigis gate --ci` fails in CI. If the attack test cannot run (no Docker, no model key, timeout), the gate does not block: it tells you the app was not tested and does not retry until a project file changes (`aigis gate --retest` forces it). Every decision is kept in `.aigis/gate.json`; commit it so CI can see the local result. If the attack report has a warning (for example, no `links.allowed_hosts`, so links to every outside site are removed), the gate passes it on to you. A warning never changes a pass or a block.
+
+Cursor: `aigis init cursor` writes `.cursorrules` as before and adds two hooks to `.cursor/hooks.json`, keeping any hooks you already have. The `stop` hook runs the gate when the agent finishes and sends it back to work with the reason. If you stop the agent, or it fails, the gate does nothing. Cursor has no place for a message to you when the agent finishes, so a "not tested" or "unresolved" note goes to the hook's output log and `.aigis/gate.json`. The `beforeShellExecution` hook stops the agent from running `aigis gate --waive` or `aigis gate --hook` itself, by any name or inside a command chain. It only looks at commands that mention `gate`, so other shell work is never blocked. Cursor runs project hooks only in a trusted workspace. The stop hook names the project folder by its full path, so edit it if you move the folder. The gate is not installed for Cursor on Windows.
+
+`aigis init` writes the hook with the full paths of `node` and `aigis`, so it works when they are not on the agent's PATH, and adds permission rules that stop the agent from running `aigis gate --waive`. Only a person at a terminal can waive: `aigis gate --waive "<reason>"` asks you to type the project folder name. Waivers, the last passing result and the not-tested note are signed with a key in `~/.config/aigis/waiver-key` (owner-only), so editing `.aigis/gate.json` cannot forge them. CI ignores waivers and prints any it finds.
+
+Honest limits: the key is a file on your machine. A coding agent running as the same user on the same machine could read it and sign records itself. An agent that can edit files can also edit or delete the hook files (`.claude/settings.json`, `.codex/hooks.json`, `.cursor/hooks.json`) or `.aigis/gate.json`. What stops that in practice is the terminal requirement for waivers, the permission rules and shell hook above, and CI: `aigis gate --ci` does not use the key, fails when there is no passing result for the current files, and fails on "unresolved". The gate runs in the Node CLI only (`npm install -g @aigis-ai/cli`) on macOS and Linux. Copilot and Windsurf keep the instructions, the CI check and the pre-commit option.
+
 ## Honest about what this isn't
 
 - **Not a certification.** EU AI Act conformity assessment requires a notified body. `aigis report` is preparation material; it does not certify.
 - **Not a security audit.** `aigis verify` is heuristic regex over your source. It catches common misimplementations; it doesn't replace SAST, code review, or penetration testing.
-- **Doesn't run your code or call your APIs.** The agent does the work. Aigis provides the brief, the verifier, and the audit doc.
+- **Runs your code only in a sealed container, and only for `aigis attack`.** The container has no internet and none of your keys. Every other command only reads files.
 - **Local. No cloud. No telemetry.** Aigis ships nothing back to a server. Your descriptions, your code, and your verify results stay on your machine.
-- **Not a penetration test.** `aigis threats` lists known techniques for your traits. It does not attack or test your system.
+- **Not a penetration test.** `aigis threats` lists known techniques for your traits. `aigis attack` tries a fixed set of harms with a scripted model; a pass means those attacks were stopped, not that the app is secure against everything.
 
 ## Benchmark results
 
@@ -201,11 +245,11 @@ F1 beats baseline by +0.047. v2.1 ships `--tight` as a flag-gated experiment; pr
 - Claude Code
 - Codex: `aigis init codex` writes `AGENTS.md`, which Codex reads, and keeps any content you already have there
   Codex reads only the first 32 KiB of `AGENTS.md` by default, so `aigis init codex` warns you if the file is larger; you can raise `project_doc_max_bytes` in `~/.codex/config.toml`.
-- Cursor
-- GitHub Copilot
-- Windsurf
+- Cursor: `aigis init cursor` writes `.cursorrules` and adds the automatic check (`aigis gate`) to `.cursor/hooks.json` (macOS and Linux)
+- GitHub Copilot: instructions, the CI check and the pre-commit option
+- Windsurf: instructions, the CI check and the pre-commit option
 
-Each maps to a different rules file location. `aigis init <ide>` handles the difference; `--refresh` updates safely.
+Claude Code, Codex and Cursor get the automatic check (see [The gate](#the-gate-aigis-runs-even-when-the-agent-forgets)). Each maps to a different rules file location. `aigis init <ide>` handles the difference; `--refresh` updates safely.
 
 ## Contributing
 

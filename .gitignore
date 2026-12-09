@@ -7,3 +7,4 @@ cli-python/dist/
 cli-python/build/
 cli-python/*.egg-info/
 cli-python/**/__pycache__/
+graphify-out/

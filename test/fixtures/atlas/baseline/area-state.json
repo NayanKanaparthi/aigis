@@ -136,8 +136,8 @@
         "Art-14(4)"
       ]
     },
-    "body_sha256": "bc09cb73804ebe14f94c5096edf7f740778d1730a207d5534c0137e17e668d29",
-    "non_atlas_frontmatter_sha256": "6ad95d389bcb6279008f5f6aad8d64cdeeaab9acbe81b59b6135d8f5a443c65f"
+    "body_sha256": "9a47422b41e7e45860a51acda8fd00004bef008c5ab9a6313c5be37d36c9617d",
+    "non_atlas_frontmatter_sha256": "f6d2469a71fdc3656818fa8191ba291ce94c7e34a94a816e6a09825a1f3f99de"
   },
   "input-validation": {
     "controls": {
@@ -196,8 +196,8 @@
         "Clause-8.2"
       ]
     },
-    "body_sha256": "b8b04a4e3856ba6eb08ba0d1b811b468ab4639167ea8b0dea1f4ded06a381f0b",
-    "non_atlas_frontmatter_sha256": "8543b349e36a133aa77aa43672d097a9a5c3f78bda6ab6d04025d776c1d0fc01"
+    "body_sha256": "e508ba4c05c429932dfd818fddf9a778339ab57a04853aaff07c3deda2c5c746",
+    "non_atlas_frontmatter_sha256": "c921b9d4ad249fb548f407fa63a11769b79543a3a513cdafaf4e1d3b7f581d83"
   },
   "pii-handling": {
     "controls": {
@@ -264,8 +264,8 @@
         "Clause-8.2"
       ]
     },
-    "body_sha256": "e0f291f5e0577b65cc7c3605670e170fdf8fdb513ffab52f289c6b581842b5d0",
-    "non_atlas_frontmatter_sha256": "e23c32d33663b3d1a68abd549d91f42960658c8c26becf5af32fd155ff106a50"
+    "body_sha256": "d4d9155fda2322af82652f0e4a0b131bba5780b09e6e29ab957896174bc56c07",
+    "non_atlas_frontmatter_sha256": "eca13266422c83e2b0ccc6d689b97fffe37ebdcde13922b632792f28d03b34ea"
   },
   "supply-chain": {
     "controls": {
